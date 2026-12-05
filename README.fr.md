@@ -58,18 +58,25 @@ Générées depuis le dossier `website/` (GitHub Pages). Le dossier `docs/` du d
 Guides techniques complets : [VECM](https://github.com/Lauret-Boris/makystats/blob/main/makystats/vecm/DOCUMENTATION.md), [VAR](https://github.com/Lauret-Boris/makystats/blob/main/makystats/var_model/README.md), [ARMA-GARCH](https://github.com/Lauret-Boris/makystats/blob/main/makystats/armagarch/DOCUMENTATION.md), [ARMA](https://github.com/Lauret-Boris/makystats/blob/main/makystats/arma/README.md), [ARDL](https://github.com/Lauret-Boris/makystats/blob/main/makystats/ardl/DOCUMENTATION.md), [stationnarité / racines unitaires](https://github.com/Lauret-Boris/makystats/blob/main/makystats/stationarity_test/README.md) (aussi livrés dans le paquet installé).
 
 
-## Version 0.1.9
+## Version 0.2.0
 
-- **Organisation modulaire (sans rupture d'API)** : `armagarch` découpé en `constants`, `transforms`, `utils`, `filters`, `estimation_mixin`, `risk_mixin`, `forecast_mixin`, `plot_mixin`, `model`, `order_selection` (façade `core.py`). `stationarity_test` découpé par test (`adf`, `kpss`, `phillips_perron`, `dfgls`, `zivot_andrews`, `engle_granger`, `sequential`, plus `base`, `mackinnon`, `summary`). Imports publics inchangés ; les chemins historiques `makystats.armagarch.core` et `stationarity_test.core` restent valides.
-- **Correctifs post-découpage** : `from scipy.stats import norm` dans `risk_mixin` (répare `forecast`, `expected_shortfall`, `var_series`, `var_backtest`, `direction_probability`) ; `import warnings` dans `utils` (avertissement DataFrame multi-colonnes). Tests de régression sur les méthodes publiques de risque / prévision.
-- **`summary()` renvoie une `str` uniquement** (plus d'impression interne) : ARMA, ARMA–GARCH, ARDL, VECM, Johansen — comme VAR/stationarity. Utiliser `print(res.summary())` (évite le double affichage et le `None` en bas).
-- **`results_frame()` sur VAR / VECM** : DataFrame in-sample endogène / ajusté / résidus (index d'estimation), aligné sur l'API univariée.
-- **Hygiène** : exclusion des `__pycache__` (`.gitignore` + `MANIFEST.in`) ; correction Johansin→Johansen ; retrait planifié de l’alias déprécié `makystats.stationarity` en **0.3.0** ; documentation du défaut ARMA `likelihood='conditional'` vs statsmodels et de l’AIC VAR (−2ℓ/T) vs log-det ; messages de convergence GARCH moins alarmants lorsque SciPy renvoie False mais l’estimation reste utilisable.
-- **Packaging** : licence SPDX `license = "MIT"` + `license-files` ; workflow CI (`.github/workflows/tests.yml`) lance `pytest -m "not slow"` sur Python 3.10 et 3.12.
-- Reprend l'ensemble des fonctionnalités **0.1.8** (vraisemblance exacte ARMA, réparation de domaine, ARDL `common_sample`, SE de prévision MA(∞), Engle–Granger MacKinnon N=2, tableaux de paramètres site/docs).
+- **Vraisemblance ARMA par défaut** : `likelihood='conditional'` (burn-in / erreur de prédiction, style EViews). Les chiffres peuvent différer légèrement de statsmodels SARIMAX (Kalman `exact`). Utiliser `likelihood='exact'` pour un ARMA gaussien aligné statsmodels ; non gaussien → `conditional`.
+- **Échelle de l’AIC VAR** : l’AIC système principal est **par observation** (−2ℓ/T + pénalité), proche d’EViews. `summary()` affiche aussi une ligne **log-det** (échelle Lütkepohl / statsmodels). Le classement des ordres est en général identique ; le niveau absolu diffère.
+- **FIGARCH + Student-t / skew-t** : troncature complète (`FIGARCH_TRUNC_DEFAULT`, typiquement 1000) → un ajustement peut prendre des dizaines de secondes (coût attendu). Préférer `dist='normal'` pour les grilles ; marquer les tests FIGARCH longs en `slow`.
 
-### Versions antérieures
+Version centrée sur la **stabilité** :
 
+- **ADF Schwert** : `ceil(12*(T/100)^0.25)` (aligné statsmodels) ; série constante → `ValueError`.
+- **Validation des ordres** : ordres AR/MA/ARCH/GARCH négatifs refusés.
+- **VAR** : avertissement si matrice de design de rang déficient (colinéarité exacte).
+- **Domain repair** : accepté seulement si la LL contrainte reste à 0,5 de la LL libre.
+- **Résidus standardisés ARMA exact** : variance unitaire √(σ² F).
+- **`summary()` ARDL** au format compact type ARMA/statsmodels.
+- **`side_by_side`** (`makystats.tools`) ; piles verticales via list/tuple.
+- Docs : bornes logistiques de ν, `n_starts`, conventions d'import.
+
+
+- **Découpage modulaire (API inchangée)** : `armagarch` → `constants`, `transforms`, `utils`, `filters`, `reparam_mixin`, `optimize_mixin`, `likelihood_mixin`, `pack_mixin`, `estimation_mixin`, `order_mixin`, `results_mixin`, `risk_mixin`, `forecast_mixin`, `plot_mixin`, `model`, `order_selection` (façade `core.py`). `arma` / `ardl` / `vecm` / `var_model` découpés en mixins dédiés (fit, résultats, prévision, diagnostics, Johansen, IRF). `stationarity_test` par test + `sequential_joint`. Constantes `NU_*` / `FIGARCH_TRUNC_DEFAULT` réexportées depuis `armagarch.model`.
 - **0.1.8** — Départs ARMA–GARCH (`precise`/`fast`) ; polish conditionnel ; SE QMLE ; ARDL `common_sample` ; SE de prévision ARMA/ARIMA via ψ MA(∞) ; réparation de domaine ; FIGARCH troncature/backcast ; multi-départ `n_starts` ; vraisemblance ARMA exacte gaussienne (`likelihood='exact'`) ; Engle–Granger MacKinnon N=2 ; hygiène des avertissements ; tableaux de paramètres enrichis (EN/FR).
 - **0.1.7** — Bornes ARDL F = Wald/q ; `long_run` = CE seule + `long_run_levels` ; ECM order=0 datation mixte ; `restrict_ecm` Bardsen si drop vide.
 - **0.1.6** — ARMA–GARCH AR/MA libres (racines inverses) ; `nonneg_var` / `stationary_var` ; prévisions APARCH/FIGARCH ; `res.optimization` ; retards ADF sur échantillon commun.
@@ -491,4 +498,4 @@ python -m pytest tests/ -q
 
 ## Licence
 
-MIT (voir `pyproject.toml`). Version **0.1.9**.
+MIT (voir `pyproject.toml`). Version **0.2.0**.
