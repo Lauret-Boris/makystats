@@ -122,3 +122,40 @@ tab, best = select_arma_order(..., return_best=True)
 - IC de **prévision** en niveau pour `d>0` : approximation indicative (pas la variance exacte état-espace).
 - Coefficients estimés sur l’échelle de travail (après `d` / `D`) ; `forecast` et `fitted_values_level` recomposent les niveaux.
 - SARIMA dense → SARIMAX multiplicatif ; ARMA « troué » + saison → lags saisonniers **additifs**.
+
+## Likelihood (`likelihood`)
+
+| Value | Meaning |
+|-------|---------|
+| **`conditional`** (default) | Conditional MLE with burn-in (historical; same engine as ARMA–GARCH mean). Effective sample often loses `max(p,q)` observations. Supports non-Gaussian `dist`. |
+| **`exact`** | Stationary Kalman filter (Gaussian only). Full sample. Matches EViews ARMA ML / statsmodels ARIMA. Supports `trend` in `{'n','c','t','ct'}`, exogenous `x`, sparse lags, multiplicative seasonal ARMA. |
+
+```python
+from makystats import ARMA, arma, arima, sarima, select_arma_order
+
+res = ARMA(p=1, q=1, trend="c", likelihood="exact").fit(ylog)
+print(res.params, res.llf)  # const ≈ unconditional mean (EViews C)
+
+# Shortcuts also accept likelihood=
+arima(y, order=(1, 0, 1), likelihood="exact").fit()
+sarima(ylog, order=(0, 1, 1), seasonal_order=(0, 1, 1, 12),
+       trend="n", likelihood="exact").fit()
+
+# Order selection with exact likelihood (manual full-sample grid)
+tab = select_arma_order(y, p_range=range(0, 3), q_range=range(0, 3),
+                        likelihood="exact", criterion="bic")
+```
+
+**Default remains `conditional`**: safer for non-Gaussian innovations and for grids that reuse the ARMA–GARCH engine. Use `exact` when the goal is to replicate EViews / statsmodels on pure Gaussian ARMA.
+
+> **Log-likelihood scale.** With `likelihood='conditional'` (default), the reported
+> log-likelihood is the *conditional* MLE (burn-in), in the same spirit as EViews’
+> conditional ARMA. It is **not** the same number as statsmodels `ARIMA(...).fit().llf`
+> (exact Gaussian state-space). Example order of magnitude on airline log-passengers
+> ARMA(1,1): conditional ≈ −429.9 vs exact / statsmodels ≈ −431.3. Prefer
+> `likelihood='exact'` for side-by-side comparisons with statsmodels.
+
+### Summary diagnostics
+
+`summary()` **returns** a string (use ``print(res.summary())``) with Ljung–Box, Jarque–Bera, heteroskedasticity (break-variance ratio), skew and kurtosis on **standardised** residuals (Kalman innovations under `exact`).
+
