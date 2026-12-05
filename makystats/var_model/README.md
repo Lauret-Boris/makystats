@@ -29,6 +29,7 @@ print(res.summary())
 print(res.aic, res.bic)                 # IC système (−2ℓ/T)
 print(res.fittedvalues.head())          # DataFrame, index d'estimation
 print(res.resid.head())
+print(res.results_frame().head())       # y / fitted / resid assemblés
 print(res.forecast(5))                  # toutes les variables
 print(res.forecast(5, variables="DTS")) # une variable
 print(res.forecast(5, conf_int=True, variables=["DTS", "FMG"]))
@@ -62,7 +63,7 @@ Options alignées sur `select_order` (ARMA-GARCH) : `criterion`, `return_best`,
 from makystats import select_coint_rank, VECM
 
 p = order.best                 # ordre VAR en niveau
-k_ar_diff = p - 1              # retards en différences (peut être 0 si p=1)
+k_ar_diff = p - 1              # lags en différences (peut être 0 si p=1)
 rank = select_coint_rank(data, k_ar_diff=k_ar_diff, test_case="3")
 if rank.rank >= 1:
     model = VECM(data, k_ar_diff=k_ar_diff, coint_rank=rank.rank, det_case="3a").fit()
@@ -78,6 +79,7 @@ else:
 | `summary()` | en-tête + tables par équation + diagnostics + critères système |
 | `params` / `stderr` / `tvalues` / `pvalues` | coefficients |
 | `fittedvalues` / `resid` | DataFrames, **index d'estimation** (`data.index[k_ar:]`) |
+| `results_frame()` | DataFrame in-sample : `{var}`, `{var}_fitted`, `{var}_resid` |
 | `coef_table()` / `equation_stats()` | coeffs et diagnostics par équation |
 | `forecast(steps, conf_int=…, variables=…)` | prévision ; défaut = toutes les variables |
 | `irf(periods)` | IRF ; `.to_frame()`, `.to_wide()`, `.plot()` |
@@ -130,6 +132,16 @@ des résidus **en bas**, centrée (compatible `plt.style.use('fivethirtyeight')`
 
 ## IC système (−2ℓ/T)
 
-AIC = −2ℓ/T + 2k/T ; BIC = −2ℓ/T + k log(T)/T
+Propriétés `res.aic` / `res.bic` / `res.hqic` (échelle **par observation**) :
 
-(`summary()` rapporte aussi l'échelle log|Σ̂|.)
+- AIC = −2ℓ/T + 2k/T
+- BIC = −2ℓ/T + k log(T)/T
+- HQIC = −2ℓ/T + 2k log(log T)/T
+
+où ℓ est la log-vraisemblance **système** (multivariée) et k le nombre total de
+paramètres. C’est la convention type **EViews / per-observation** ; les valeurs
+numériques ne coïncident **pas** avec l’AIC log-déterminant de statsmodels
+(`log|Σ̂| + 2k/T`), souvent négatif et d’une autre échelle (ex. ~5,5 vs ~−0,2
+sur le même VAR).  
+`summary()` affiche **les deux** : ligne « AIC (log-det) » (Lütkepohl / proche
+statsmodels) et « AIC (system) » (= `res.aic`).
