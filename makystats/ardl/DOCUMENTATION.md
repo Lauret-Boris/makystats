@@ -4,6 +4,8 @@ Moteur **natif OLS** : ARDL en niveaux, reparamétrisation UECM, test aux bornes
 Pesaran–Shin–Smith (PSS) et valeurs critiques Narayan (petits échantillons),
 ECM, prévisions conditionnelles.
 
+Layout (0.2.0) : `helpers`, `ecm_mixin`, `results_mixin`, `forecast_mixin`, `order_selection`, `core` (classe + factory).
+
 ## 1. Modèle ARDL en niveaux
 
 \[
@@ -33,39 +35,53 @@ partie des restrictions du F aux bornes.
 \theta_j = \frac{\sum_{\ell=0}^{q_j} \beta_{j,\ell}}{1 - \sum_{i=1}^{p} \phi_i}
 \]
 
-Écart-types par **delta method** (matrice de covariance OLS).  
-Équilibre et ECT :
+Écart-types par **delta method** (matrice de covariance OLS).
+
+**Affichage (aligné coefficients de cointégration)**
+
+| Attribut | Contenu |
+|----------|---------|
+| `long_run` / `long_run_table` | **CE uniquement** : déterministes *restreints* + x (cases 1/3/5 : pas de const/trend ; case 2 : const ; case 4 : trend) |
+| `long_run_levels` / `long_run_levels_table` | *Levels equation* complète (tous les multiplicateurs) |
+
+ECT (dans le CE) et équilibre levels :
 
 \[
-y^*_t = \theta_0 + \theta_t t + \sum_j \theta_j x_{j,t}, \qquad
-\mathrm{ECT}_t = y_t - y^*_t
+\mathrm{ECT}_t = y_t - \big(\theta_{\mathrm{CE},0} + \theta_{\mathrm{CE},t}\, t + \sum_j \theta_j x_{j,\tau_j}\big),
+\qquad
+y^{\mathrm{levels}}_t = \theta_0 + \theta_t t + \sum_j \theta_j x_{j,t}
 \]
 
-API : `long_run`, `long_run_table`, `long_run_fitted()`, `plot_long_run_fitted()`.
+où \(\tau_j = t\) si \(q_j=0\) et \(\tau_j = t-1\) si \(q_j\ge 1\) (datation mixte).
+
+API : `long_run_fitted()`, `plot_long_run_fitted()`, `plot_long_run()`.
 
 ## 4. Test aux bornes (PSS)
 
-Statistique F sur \(H_0 : \alpha = \pi_1 = \cdots = \pi_k = 0\)
-(et restrictions supplémentaires selon le case 2 / 4).
+Statistique **F = Wald / q** sur les coefficients **ARDL** (delta method) :
 
-- Valeurs critiques **Pesaran et al.** (asymptotiques)
-- Tables **Narayan (2005)** (petits \(n\))
+- \(H_0\) : \(\sum_i \phi_i = 1\) (soit \(\alpha=0\)) et \(\sum_\ell \beta_{j\ell}=0\) (soit \(\pi_j=0\)) pour chaque \(j\)
+- Case 2 : const = 0 en plus ; case 4 : trend = 0 en plus
+- Cases 3 et 5 : const / trend libres sous \(H_0\)
 
-Interprétation usuelle à 5 % : F > I(1) → cointégration ;
-F < I(0) → pas de relation de long terme ; zone grise sinon.
+Cette forme reste valide avec des régresseurs `order=0` (contrairement à un F SSR
+emboîtant ARDL et design UECM libre).
 
-Le F est calculé sur le modèle **estimé** (y compris `fixed` dans les deux
-régressions, restreinte et non restreinte). `k` = nombre de variables dans `x`
-uniquement.
+- CV **Pesaran et al.** (asymptotiques) ; tables **Narayan (2005)** (petits \(n\), cases 2–5)
+- Interprétation à 5 % : F > I(1) → cointégration ; F < I(0) → pas de long terme ; zone grise sinon
+- `k` = nombre de variables dans `x` uniquement (`fixed` hors test)
 
-## 5. ECM restreint
+## 5. ECM et `restrict_ecm`
 
-`restrict_ecm(drop=..., pvalue=..., keep_levels=True)` ré-estime l’UECM en
-retirant des colonnes.
+L’ECM affiché place const/trend *non restreints* hors du CE (cases 3–5 / 5) et
+utilise la datation mixte pour `order=0` (pas de `D.x.L0` séparé).
 
-- Par défaut, \(\alpha\) (`y.L1`) et les niveaux `x.L1` sont **protégés**.
-- Le F aux bornes du `fit()` **n’est pas** recalculé (reste le modèle général).
-- Prudence : pré-tests, tailles distordues.
+`restrict_ecm(drop=..., pvalue=..., keep_levels=True)` :
+
+- Sans retrait → transformée de Bardsen du modèle non restreint
+- Avec retrait → OLS libre sur les colonnes UECM conservées
+- \(\alpha\) (`y.L1`) protégé sauf `force_drop_alpha=True`
+- Le F aux bornes de `fit()` **n’est pas** recalculé
 
 ## 6. Prévisions
 

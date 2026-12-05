@@ -21,14 +21,17 @@ from makystats import ardl, select_ardl_order
 
 res = ardl(y, x=x, lags=2, order=2, case=3).fit(verbose=False)
 
-res.summary()           # ARDL + Normalité, ARCH-LM, Ljung-Box
+s = res.summary()       # ARDL + diagnostics compacts style ARMA (str)
 res.summary_uecm()      # UECM + long run
 res.summary_ecm()       # ECM (α)
 res.summary_bounds()    # Pesaran / Narayan
 
 res.bounds["f_stat"]
-res.long_run_table      # θ : Coeff, Std.Err, t, Prob.
+res.long_run_table      # CE only (restricted det. + x)
+res.long_run_levels     # full levels-equation multipliers
 res.ecm()["alpha"]
+# Bounds F = Wald/q on ARDL (Σφ=1, Σβ=0; + const/trend by case)
+print(res.bounds["f_stat"], res.bounds["t_stat"])
 ```
 
 ## Régresseurs hors cointégration (`fixed`)
@@ -43,6 +46,11 @@ res = ardl(y, x=df[["R"]], lags=2, order=2, case=3, fixed=df[["Z"]]).fit(verbose
 
 ## Sélection d’ordres
 
+Par défaut (`common_sample=True`), **tous** les candidats sont estimés sur
+le même échantillon effectif (burn-in = max lag de la grille). Les AIC/BIC
+sont alors directement comparables. Le modèle final (`best_model`) est
+re-estimé sur l'échantillon maximal propre à son ordre.
+
 ```python
 tab = select_ardl_order(
     y, x=x, maxlag=4, maxorder=2, case=3, ic="bic", verbose=False
@@ -54,8 +62,12 @@ tab = select_ardl_order(
     maxorder={"HR_s": 2, "Vis": 3, "spays": 0, "oil": 1},
     case=3,
 )
+# comportement historique (IC non comparables) :
+# select_ardl_order(..., common_sample=False)
+
 tab.best_model.summary()
 tab.best_model.bounds
+print(tab.attrs["common_start"], tab.attrs["common_sample"])
 ```
 
 ## Long terme : fitted values et graphiques
@@ -134,5 +146,5 @@ res.plot_cusum(alpha=0.05)   # alpha=0.05 ou 0.10
 
 ## Fichier technique
 
-Voir [DOCUMENTATION.md](DOCUMENTATION.md) pour le détail des formules
+See [DOCUMENTATION.md](DOCUMENTATION.md) pour le détail des formules
 (UECM, multiplicateurs, F aux bornes, IC de prévision).
