@@ -14,6 +14,8 @@ correction d’erreur (VECM) et les tests de rang de Johansen.
 
 **Documentation technique complète :** [`DOCUMENTATION.md`](DOCUMENTATION.md)
 
+Layout (0.2.0) : `johansen` (rang / MHM), `fit_mixin`, `results_mixin`, `forecast_mixin`, `diagnostics_mixin`, façade `core` / `vecm_model`.
+
 Paramètres (API makystats, **pas** statsmodels) :
 
 | Paramètre | Valeurs | Rôle |
@@ -102,7 +104,8 @@ information_criteria_table(data, k_ar_diff=k_ar_diff)
 
 | Méthode / propriété | Rôle |
 |---------------------|------|
-| `summary()` | tables de coefficients (style regression) |
+| `summary()` | tables de coefficients (style regression) ; **retourne** une `str` |
+| `results_frame(level=False)` | DataFrame ΔY / fitted / resid (ou niveaux si `level=True`) |
 | `resid` / `fittedvalues` | DataFrames Δ, **index d'estimation** |
 | `fitted_values(level=True\|False)` | bascule **niveau** / **différences** (actual, fitted, resid) |
 | `forecast(steps, conf_int=…, method=…, variables=…)` | prévision ; défaut = toutes les variables |
