@@ -243,7 +243,8 @@ second = fit_from_arma_order_table(y, tab, rank=2)  # no re-grid
   <a class="page-nav-link next" href="armagarch.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">ARMA-GARCH</span></a>
 </nav>
 <footer>
-  <p>makystats v0.1.9 · MIT License ·
+  <div class="note"><strong>Default likelihood.</strong> <code>likelihood='conditional'</code> (burn-in, EViews-style). This can differ slightly from statsmodels SARIMAX. Use <code>likelihood='exact'</code> for Gaussian ARMA via stationary Kalman (closer to statsmodels); non-Gaussian distributions force <code>conditional</code>.</div>
+<p>makystats v0.2.0 · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a> ·
     Author: ANDRIANITOVIANA Lauret Boris</p>

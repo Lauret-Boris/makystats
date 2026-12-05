@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>ARMA-GARCH · makystats</title>
-  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.1.9)"/>
+  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.0)"/>
   <link rel="stylesheet" href="css/style.css"/>
   <script src="js/nav.js" defer></script>
 </head>
@@ -204,7 +204,8 @@ An explicit <code>start=</code> is applied to both.</p>
   <a class="page-nav-link next" href="var.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">VAR</span></a>
 </nav>
 <footer>
-  <p>makystats v0.1.9 · MIT License ·
+  <div class="note"><strong>Performance.</strong> FIGARCH uses a full truncation window (<code>FIGARCH_TRUNC_DEFAULT</code>, typically 1000 lags). With Student-t or skew-t innovations a single fit can take tens of seconds — expected cost, not a regression. Prefer <code>dist=&quot;normal&quot;</code> for order grids.</div>
+<p>makystats v0.2.0 · modular mixins (reparam/optimize/likelihood/pack) · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>
