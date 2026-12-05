@@ -12,6 +12,15 @@ linéaire (ARMA / ARX / HAR) et d’une variance conditionnelle
 
 ---
 
+## Layout (0.2.0)
+
+Estimation is split across mixins: `reparam` → `optimize` → `likelihood` → `pack` → `estimation`,
+plus `order` / `results` / `risk` / `forecast` / `plot`. The public API is unchanged.
+
+Bounds: `NU_MIN_T`, `NU_MAX_T`, `NU_MIN_GED`, `NU_MAX_GED`, `FIGARCH_TRUNC_DEFAULT`
+(`from makystats.armagarch import NU_MAX_T`).
+
+
 ## Installation
 
 ```bash
@@ -54,6 +63,37 @@ print(fc[['mean', 'mean_diff', 'mean_level', 'vol']])
 
 Éviter de combiner `d>0` avec `transform='logdiff'` sauf intention claire.
 
+
+
+## Options de variance (contraintes optionnelles)
+
+| Argument | Rôle |
+|----------|------|
+| `nonneg_var=True` | Force α, β ≥ 0 (reparam) |
+| `stationary_var=True` | Force la persistance &lt; 1 (GARCH : α+β ; GJR : α+½γ+β) |
+| `power` | Puissance APARCH δ |
+| `threshold_order` | Ordre d’asymétrie GJR (défaut = r) |
+
+## Optimisation et covariance
+
+| Argument | Rôle |
+|----------|------|
+| `start='precise'` | Départs AR/MA via ARIMA (statsmodels) si lags denses (défaut) |
+| `start='fast'` | Yule–Walker + Hannan–Rissanen, sans statsmodels (grilles, MC) |
+| `cov_type='opg'` | SE par OPG/BHHH (défaut) |
+| `cov_type='hessian'` | SE par Hessienne numérique |
+| `cov_type='qml'` | SE sandwich QMLE (alias : `robust`, `bollerslev`) |
+
+`select_order` utilise `start='fast'` sur la grille. Le polish BFGS est
+conditionnel (sauté si le gradient est déjà petit). Après `fit()` :
+`res.ar_roots` / `res.ma_roots`, `res.near_cancellation`,
+`res.identification`, `res.converged` /
+`res.optimization` (`polished`, `polish_skipped`, `method`, …).
+
+Les coefficients AR/MA sont **libres** ; la stationnarité / invertibilité se
+lit sur les racines (modules &lt; 1). Si `near_cancellation` est vrai,
+envisager une moyenne plus simple ou `cov_type='qml'`.
+
 ## Workflow minimal
 
 Après `fit()`, **`y` et `x` sont mémorisés** (`res._y`, `res._x_user`) :
@@ -93,6 +133,10 @@ tab, best = select_order(..., return_best=True)  # best refitté sur y original
 
 ---
 
+## `summary()`
+
+`res.summary()` **returns** the full estimation block as a `str`. Display with ``print(res.summary())`` (notebooks show the return value if it is the last expression).
+
 ## Fitted values & `results_frame`
 
 ```python
@@ -110,7 +154,7 @@ Identité du filtre : `y = fitted_values + residuals`.
 | Argument | Valeurs / rôle |
 |----------|----------------|
 | `x` | `DataFrame` / array (n×k) ; noms de colonnes → labels |
-| `mean` | `Constant`, `Zero`, `AR`, `ARX`, `ARMAX`, `HAR`, `HARX`, `LS` — structure dynamique. `Zero` = pas de constante (AR/MA restent possibles). |
+| `mean` | `Constant`, `Zero`, `AR`, **`ARMA`**, `ARX`, `ARMAX`, `HAR`, `HARX`, `LS`. **`ARMA` = AR+MA sans X** ; `ARMAX` = AR+MA+X (exige `x=`) ; `ARX` = AR+X sans MA. `Zero` = pas de constante. |
 | `in_mean` | `None` / `sigma` / `var` / `log` — **GARCH-M** : λ·f(σ_t) dans la moyenne ; coef `archm` |
 | `trend` | `n` / `c` (défaut) / `t` / `ct` — déterministes : aucun / constante / tendance / les deux. Labels : `const`, `trend`. |
 | `vol` | `GARCH`, `ARCH`, `GJR`/`TARCH`, `EGARCH`, `APARCH`, `FIGARCH` |
@@ -217,4 +261,88 @@ ax, data = res.plot_var(alphas=(0.05, 0.01), return_data=True)
 
 ---
 
+## Réparation de domaine (domain repair)
 
+Quand `nonneg_var=False` et que l’optimum libre sort hors domaine
+(α < 0, β < 0, ou GJR/TARCH α+γ < 0), `fit()` relance une fois avec
+contraintes de non-négativité. Pour le GJR, δ = α+γ ≥ 0 est imposé
+pendant cette relance. Acceptation si domaine OK, NLL finie, et perte
+≤ 50 unités de log-vraisemblance vs l’optimum libre.
+
+```python
+res = arma_garch(y, vol="GJR", p=1, o=1, q=1).fit()  # domain_repair=True by default
+print(res.optimization["domain_retry"],
+      res.optimization["domain_retry_accepted"])
+# keep unrestricted α even if negative:
+res = arma_garch(y, vol="GARCH", domain_repair=False).fit()
+# propagated on the order grid:
+# select_order(y, domain_repair=False, nonneg_var=False)
+```
+
+## FIGARCH
+
+Le filtre somme **toujours** la fenêtre `FIGARCH_TRUNC_DEFAULT` (1000).
+Les lags avant l’échantillon utilisent le backcast `h0` (comme `arch`).
+Le paramètre `d` est borné à (0.001, 0.999) dans le filtre.
+
+
+## Recommended presets
+
+| Goal | Settings | Effect |
+|------|----------|--------|
+| **Unrestricted ML** (default) | `nonneg_var=False`, `domain_repair=True`, `n_starts=1` | Free α, β; optional one constrained retry if out of classical domain |
+| **Fully free optimum** | `domain_repair=False` | Never replace the unrestricted solution |
+| **Constrained variance** | `nonneg_var=True`, optional `stationary_var=True` | α, β ≥ 0; closer to constrained solvers (e.g. `arch`) |
+| **Robust SE** | `cov_type='qml'` | Bollerslev–Wooldridge sandwich |
+| **Less start-dependent** | `n_starts=4` | Several variance starts; each polished + domain-repaired; best **final** LL |
+
+```python
+# unconstrained default
+arma_garch(y, vol="GARCH").fit()
+# constrained variance + sandwich SE
+arma_garch(y, vol="GARCH", nonneg_var=True, stationary_var=True, cov_type="qml").fit()
+# multi-start
+arma_garch(y, vol="GARCH", n_starts=4).fit()
+```
+
+
+When a domain-repair retry is **accepted**, `res.converged` is re-assessed on the
+repaired solution (`polish_delta=0` for the practical flag), so accepted repairs
+are not reported as failed.
+
+## Multi-start (`n_starts`)
+
+```python
+# default: single start (β≈0.85) — same as before
+res = arma_garch(y, vol="GARCH").fit()
+
+# try 4 variance starts, keep the best log-likelihood
+res = arma_garch(y, vol="GARCH", n_starts=4).fit()
+print(res.optimization["best_start_idx"], res.optimization["n_starts_tried"])
+```
+
+`select_order(..., n_starts=1)` by default (grid stays fast). Pass `n_starts>1` to apply multi-start on every candidate and on `return_best`.
+
+## Package layout (0.2.0)
+
+| Module | Role |
+|--------|------|
+| `constants.py` | Truncation, ν bounds, variance-model codes, Numba flag |
+| `transforms.py` | Soft maps for Student-t / GED shape |
+| `utils.py` | Index helpers, seasonal lags, endogenous extraction |
+| `filters.py` | ARMA–GARCH recursion (Python + optional Numba) |
+| `model.py` | `ARMAGarch` shell + `arma_garch()` factory |
+| `estimation_mixin.py` | fit, NLL, polish, domain repair, starts |
+| `risk_mixin.py` | VaR, ES, path simulation |
+| `forecast_mixin.py` | multi-step forecast, direction, calibration |
+| `plot_mixin.py` | `plot_var`, `plot_diagnostics` |
+| `order_selection.py` | `select_order`, `fit_from_order_table` |
+| `core.py` | Compatibility facade (re-exports for historical imports) |
+
+Public imports are unchanged: `from makystats import arma_garch, select_order`.
+
+### Performance note (FIGARCH + heavy-tailed distributions)
+
+FIGARCH uses a long truncation window (`FIGARCH_TRUNC_DEFAULT`, typically 1000).
+Combined with Student-t / skew-t densities, a single fit can take tens of seconds.
+Prefer `dist='normal'` for order grids; mark long FIGARCH fits as slow in CI.

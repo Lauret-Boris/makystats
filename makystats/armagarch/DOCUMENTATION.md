@@ -42,6 +42,25 @@ reparamétré ; écarts-types par défaut via l’estimateur OPG (*outer product
 
 **Public cible** : économistes appliqués, finance quantitative, chercheurs en séries temporelles.
 
+### Architecture interne (0.2.0)
+
+Composition par mixins (ordre MRO de ``ARMAGarch`` / ``EstimationMixin``) :
+
+| Mixin | Rôle |
+|-------|------|
+| ``ReparamMixin`` | Stationnarité de variance, θ ↔ réel, moments (EGARCH/APARCH), affichage |
+| ``OptimizeMixin`` | Polish L-BFGS-B, domain repair, multi-start BFGS |
+| ``LikelihoodMixin`` | Filtre, NLL, OPG / QML / Hessienne |
+| ``PackMixin`` | SE, séries résiduelles, ``coef_table`` |
+| ``EstimationMixin`` | Préparation d’échantillon, valeurs initiales, ``fit`` |
+| ``OrderMixin`` | Grille ``select_order``, walk-forward |
+| ``ResultsMixin`` | ``summary()`` texte |
+| ``RiskMixin`` / ``ForecastMixin`` / ``PlotMixin`` | VaR/ES, prévision, graphiques |
+
+Constantes publiques (aussi via ``makystats.armagarch`` et ``armagarch.model``) :
+``NU_MIN_T``, ``NU_MAX_T``, ``NU_MIN_GED``, ``NU_MAX_GED``, ``FIGARCH_TRUNC_DEFAULT``.
+
+
 ---
 
 ## 2. Installation
@@ -101,7 +120,8 @@ forme classique « moyenne inconditionnelle » utilisée historiquement dans le 
 | `'Zero'` | **Pas de constante** (≠ « pas de dynamique ») : `ar`/`ma` restent autorisés |
 | `'AR'` | Termes AR (ordres via `ar` ou `lags`) |
 | `'ARX'` | AR + exogènes \(\mathbf{x}_t\) (pas de MA) |
-| `'ARMAX'` / `'ARMA'` | AR + MA (+ \(\mathbf{x}_t\) si fourni) |
+| `'ARMA'` | AR + MA **sans** X |
+| `'ARMAX'` | AR + MA + \(\mathbf{x}_t\) (exige `x=`) |
 | `'LS'` | Déterministe + \(\mathbf{x}_t\) uniquement (p=q=0) |
 | `'HAR'` / `'HARX'` | Moyennes mobiles causales multi-horizons (Corsi) ; horizons via `lags` (défaut `[1, 5, 22]`) |
 
@@ -155,12 +175,36 @@ de Nelson. Avec `egarch_form='raw'`, seul l’intercept reporté est décalé :
 de sorte que l’équation affichée corresponde à l’écriture non centrée. La
 vraisemblance et les autres coefficients restent inchangés.
 
-**Restrictions de signe.** Pour un GARCH multi-lags, les \(\alpha_k,\beta_\ell\)
-individuels ne sont **pas** forcés positifs (seul \(\omega>0\) via \(\exp\)) ;
-des coefficients négatifs restent admissibles tant que \(\sigma_t^2\) reste
-positif dans le filtre. Le \(\gamma\) de GJR est libre ; celui d’APARCH est
-mappé dans \((-1,1)\) via \(\tanh\) ; le \(d\) de FIGARCH est soft-borné pour
-la stabilité.
+**Restrictions de signe et de stationnarité.** Par défaut, pour un GARCH
+multi-lags, les \(\alpha_k,\beta_\ell\) individuels ne sont **pas** forcés
+positifs (seul \(\omega>0\) via \(\exp\)) ; des coefficients négatifs restent
+admissibles tant que \(\sigma_t^2\) reste positif dans le filtre (comme
+unrestricted ML). Options :
+
+- ``nonneg_var=True`` : **α ≥ 0**, **β ≥ 0** via ``exp`` (style ``arch``) ;
+- ``stationary_var=True`` : persistance strictement inférieure à 1
+
+  - GARCH : ``sum(α)+sum(β) < 0.999``
+  - GJR/TARCH : ``sum(α)+½sum(γ)+sum(β) < 0.999`` (γ aussi réduit si
+    sa seule contribution dépasse le budget ; innovations supposées
+    symétriques)
+  - APARCH : *proxy* ``sum(α)+sum(β) < 0.999`` uniquement (la condition
+    exacte dépend de ``power`` et des moments du choc)
+
+  Combinable avec ``nonneg_var``.
+
+Après ``fit()`` :
+
+- ``res.optimization`` : dict détaillé (statut SciPy brut, message, niter,
+  ``gnorm``, ``polished``, ``polish_skipped``, ``polish_delta``,
+  ``convergence_reason``, ``method``, …)
+- ``res.converged`` : drapeau **pratique** (voir §5.1) — pas une copie
+  aveugle de ``OptimizeResult.success``
+- ``res.fit_result`` : objet SciPy brut
+
+Le \(\gamma\) d’APARCH est mappé dans \((-1,1)\) via \(\tanh\) ; le \(d\) de
+FIGARCH est soft-borné (et β ≥ 0 si ``nonneg_var``). EGARCH et FIGARCH
+ignorent ``stationary_var``.
 
 ### 3.3 Distributions d’innovation
 
@@ -172,7 +216,7 @@ la stabilité.
 | **GED** | Forme \(\nu>0\) ; \(\nu=2\) retrouve le gaussien |
 
 Les paramètres de forme sont reparamétrés pour que BFGS reste dans un domaine
-ouvert non contraint (ex. \(\nu=2+e^{\tilde\nu}\) pour la loi \(t\)).
+ouvert non contraint, avec **bornes douces** via une logistique (Student/skew-\(t\) : \(\nu\in(2.05,\,200)\) ; GED : \(\nu\in(0.1,\,10)\)), et non plus un simple \(2+e^{\tilde\nu}\).
 
 ---
 
@@ -228,33 +272,105 @@ lisse \(\boldsymbol{\theta}\mapsto\boldsymbol{\psi}\) :
 
 | Bloc | Transformation (illustrative) |
 |------|-------------------------------|
-| AR / MA | \(\phi=0.99\tanh(\tilde\phi)\) |
+| AR / MA | **libres** (libres, diagnostic a posteriori) ; diagnostic *a posteriori* via racines inverses |
 | \(\omega\) (famille GARCH) | \(\omega=\exp(\tilde\omega)\) |
-| \(\alpha,\beta\) (GARCH multi-lags) | libres (signés) ; le filtre borne \(\sigma_t^2>0\) |
+| \(\alpha,\beta\) (GARCH multi-lags) | libres (signés) ; option ``nonneg_var`` / ``stationary_var`` |
 | EGARCH \(\beta\) | positif, persistance \(<1\) |
 | APARCH \(\gamma\) | \(\tanh\) vers \((-1,1)\) |
 | FIGARCH \(d\) | intervalle stable soft |
-| ddl \(t\) | \(\nu=2+e^{\tilde\nu}\) |
+| ddl \(t\) / skew-\(t\) | \(\nu = 2.05 + (200-2.05)\,\mathrm{logistic}(\tilde\nu)\) (`NU_MIN_T`–`NU_MAX_T`) |
+| forme GED | \(\nu = 0.1 + (10-0.1)\,\mathrm{logistic}(\tilde\nu)\) (`NU_MIN_GED`–`NU_MAX_GED`) |
 
-Aucune contrainte d’inégalité n’est passée à SciPy. Un **polish** (second BFGS)
-relance depuis le point courant si le premier run ne signale pas le succès.
+Les coefficients AR/MA ne sont **pas** bridés à \(\pm 0.99\). La stationnarité
+AR et l’invertibilité MA se lisent sur les **racines inverses**
+(``res.ar_roots``, ``res.ma_roots``, ``res.ar_stationary``,
+``res.ma_invertible``), affichées dans ``summary()`` (a posteriori root diagnostics). Un
+avertissement est émis si une racine inverse a un module \(\ge 1\).
 
-### 5.2 Valeurs initiales
+Les polynômes du diagnostic suivent la convention du filtre de moyenne :
 
-- ARMA dense : ARIMA préliminaire (statsmodels) lorsque les lags sont \(1\ldots p\), \(1\ldots q\).
-- ARMA creux : défauts neutres.
-- Variance : petits \(\alpha\), \(\beta\) modéré, \(\omega\) calibré sur la variance des résidus.
+- AR : \(\Phi(z)=1-\sum_i\phi_i z^{\mathrm{lag}_i}\)
+- MA : \(\Theta(z)=1+\sum_j\theta_j z^{\mathrm{lag}_j}\)
+  (signe « + », car ``eps[t] = … − Σ θ·eps_lag`` implique un terme
+  de processus ``+ θ·ε_{t−lag}``)
 
-### 5.3 Écarts-types
+Utiliser le signe AR pour le MA donnerait de faux modules et pourrait
+déclarer à tort un MA non inversible (ex. \(\theta=(-1{,}5,\,0{,}8)\)).
 
-Défaut `cov_type='opg'` (BHHH) :
+**Identification AR/MA (0.1.9+).** Après ``fit()`` :
 
-\[
-\widehat{\mathrm{Var}}(\hat{\boldsymbol{\theta}})
-= \Bigl(\sum_{t} \mathbf{g}_t\mathbf{g}_t'\Bigr)^{-1}.
-\]
+| Attribut | Rôle |
+|----------|------|
+| ``res.identification`` | dict (distances, modules max, liste de messages) |
+| ``res.near_cancellation`` | ``True`` si annulation AR↔MA probable |
+| ``res.near_unit_root`` | ``True`` si module de racine ≥ 0,95 |
 
-Alternative : `cov_type='hessian'` (Hessienne numérique de l’objectif).
+Détection : distance min entre racines inverses AR et MA < 0,05 ; pour
+ARMA(1,1) dense, φ+θ ≈ 0 ; modules ≥ 0,95. ``summary()`` renvoie un bloc texte (``print(res.summary())``)
+*Identification* et un ``UserWarning`` est émis en cas d'annulation.
+En cas de doute, préférer une moyenne plus parcimonieuse (AR seul ou MA
+seul) et/ou ``cov_type='qml'``.
+
+
+**Moments de prévision multi-pas.** Les termes d'innovation non observés
+dans ``forecast`` utilisent des moments sous la **densité réellement
+estimée** (normale, Student-\(t\), skew-\(t\) de Hansen, GED) :
+
+- GJR/TARCH : \(\mathrm{E}[z^2\mathbf{1}_{z<0}]\) (égal à \(1/2\) seulement si la loi est symétrique)
+- APARCH : \(\kappa=\mathrm{E}[(|z|-\gamma z)^\delta]\)
+- EGARCH : \(\mathrm{E}|z|\) exact aussi pour le skew-\(t\)
+
+**FIGARCH.** La troncature ARCH(\( \infty \)) est unique : ``FIGARCH_TRUNC_DEFAULT=1000``
+(filtre d'estimation, prévision et chemins Monte-Carlo), (truncation window of 1000 lags).
+
+
+Aucune contrainte d’inégalité n’est passée à SciPy. Le **polish** est
+**conditionnel** : un second BFGS n’est lancé que si le premier run échoue
+*et* que le gradient n’est pas déjà sous le seuil pratique (sinon
+``polish_skipped=True``). Un essai **L-BFGS-B** n’est tenté qu’en cas
+d’échec persistant pour les distributions à paramètre de forme libre
+(Student-\(t\), skew-\(t\), GED).
+
+**Convergence (pratique vs SciPy).** SciPy BFGS renvoie souvent
+``success=False`` avec le message *« Desired error not necessarily achieved
+due to precision loss »* alors que le point est déjà un optimum stable
+(bruit de gradient par différences finies, plateau de vraisemblance).
+``res.converged`` accepte alors l’estimation si :
+
+1. SciPy signale le succès, **ou**
+2. *precision loss* **et** norme du gradient sous un seuil pratique, **ou**
+3. *precision loss* **et** polish avec variation de vraisemblance négligeable
+   (\(|\Delta \ell| < 10^{-8}\) ou amélioration \(< 10^{-6}\)).
+
+Les arrêts *maxiter* restent ``converged=False``. Le booléen SciPy brut est
+toujours disponible sous ``res.optimization['success']`` ;
+``res.optimization['convergence_reason']`` documente la règle retenue
+(``scipy_success``, ``precision_loss_small_grad``,
+``precision_loss_stable_polish``, ``maxiter``, ``failed``).
+
+### 5.2 Valeurs initiales (`start`)
+
+| `start` | Comportement |
+|---------|----------------|
+| `'precise'` (défaut) | ARIMA préliminaire (statsmodels) si lags AR/MA **denses**, sans tendance ni \(x\) |
+| `'fast'` | Yule–Walker (AR) + Hannan–Rissanen / OLS sur retards exacts (MA), **sans** statsmodels ; gère aussi les lags creux |
+
+- Variance : petits \(\alpha\), \(\beta\) modéré, \(\omega\) calibré sur la variance des résidus (inchangé).
+- La grille ``select_order`` utilise ``start='fast'`` en interne ; le refit du meilleur modèle reste en ``'precise'`` par défaut.
+
+### 5.3 Écarts-types (`cov_type`)
+
+| `cov_type` | Estimateur |
+|------------|------------|
+| `'opg'` (défaut) | OPG / BHHH : \(\bigl(\sum_t \mathbf{g}_t\mathbf{g}_t'\bigr)^{-1}\) |
+| `'hessian'` | Inverse de la Hessienne numérique de la NLL |
+| `'qml'` | Sandwich QMLE : \(A^{-1} B A^{-1}\) (Bollerslev–Wooldridge) |
+
+avec \(B=\sum_t \mathbf{g}_t\mathbf{g}_t'\) (scores de log-vraisemblance) et
+\(A\) = Hessienne de la NLL. Alias de `'qml'` : `'robust'`, `'bollerslev'`,
+`'sandwich'`, `'white'`, `'hc'`. Le point MLE est **indépendant** de
+`cov_type` (seuls les SE changent). En présence de collinéarité AR/MA,
+`'qml'` élargit en général les SE de la moyenne par rapport à l’OPG.
 
 ---
 
@@ -273,6 +389,7 @@ Alternative : `cov_type='hessian'` (Hessienne numérique de l’objectif).
 
 ### 6.2 Diagnostics
 
+- **Racines AR/MA et identification** : ``ar_roots``, ``ma_roots``, ``near_cancellation``, ``identification`` (voir §3 / summary).
 - **Ljung–Box** sur résidus standardisés et sur leurs carrés.
 - **Jarque–Bera** sur résidus standardisés.
 - **`plot_diagnostics(lags=20)`** : figure \(2\times 3\) — trajectoire des résidus,
@@ -287,7 +404,11 @@ fc = res.forecast(y, h=5, threshold=0.0, x=None)
 ```
 
 - **Moyenne** : récursion ARMA ; chocs futurs nuls (MSE minimale sous perte symétrique).
-- **Variance** : récursion de la famille choisie.
+- **Variance** : même équation que le filtre in-sample pour chaque famille
+  (GARCH, GJR/TARCH, EGARCH, **APARCH** avec exposant `power`, **FIGARCH**
+  tronqué). Au-delà d’un pas, les chocs non observés sont remplacés par leur
+  espérance conditionnelle (ex. \(E[\varepsilon^2]=\sigma^2\) ; pour APARCH,
+  \(E[(|z|-\gamma z)^{\delta}]\,\sigma^{\delta}\)).
 - **`p_up`** : \(P(y_{T+h}>\texttt{threshold})\) sous la loi d’innovation ajustée.
 - Exogènes futurs : fournir `x` avec \(h\) lignes ; sinon contribution nulle.
 
@@ -324,7 +445,8 @@ Constructeur fluide. Retourne une instance `ARMAGarch` prête pour `.fit()`.
 |----------|------|
 | `y` | Série (optionnel si passé plus tard à `fit`) |
 | `x` | Exogènes (\(n \times k\)) ; `DataFrame` → noms de colonnes dans `coef_table` |
-| `mean` | `'Constant'`, `'Zero'`, `'AR'`, `'ARX'`, `'ARMAX'`, `'LS'`, `'HAR'`, `'HARX'` |
+| `mean` | `'Constant'`, `'Zero'`, `'AR'`, **`'ARMA'`**, `'ARX'`, `'ARMAX'`, `'LS'`, `'HAR'`, `'HARX'` |
+| | `ARMA` = AR+MA sans X ; `ARMAX` = AR+MA+X ; `ARX` = AR+X sans MA |
 | `trend` | `'n'`, `'c'` (défaut), `'t'`, `'ct'` — déterministes (aucun / constante / tendance / les deux) |
 | `vol` | `'GARCH'`, `'ARCH'`, `'GJR'`/`'TARCH'`, `'EGARCH'`, `'APARCH'`, `'FIGARCH'` |
 | `dist` | `'normal'`, `'t'`, `'skewt'`, `'ged'` |
@@ -336,7 +458,8 @@ Constructeur fluide. Retourne une instance `ARMAGarch` prête pour `.fit()`.
 | `adjust_sample` | Voir §4.2 (défaut `True`) |
 | `hold_back` | Observations supplémentaires exclues en tête |
 | `center` | Déméanisation pendant l’optimisation (défaut `True`) ; désactivé si `trend` ∈ {`t`,`ct`} |
-| `cov_type` | `'opg'` (défaut) ou `'hessian'` |
+| `cov_type` | `'opg'` (défaut), `'hessian'`, ou `'qml'` / `'robust'` (sandwich QMLE) |
+| `start` | `'precise'` (défaut) ou `'fast'` (départs AR/MA sans statsmodels) |
 | `egarch_form` | `'centered'` (défaut) ou `'raw'` |
 | `in_mean` | `None` (défaut), `'sigma'`, `'var'`, `'log'` — **GARCH-M** ; coef `archm` (voir §11 bis) |
 | `transform` | ex. `'logdiff'` si `y` sont des prix |
@@ -460,6 +583,32 @@ print(tab.attrs['best'])
 Documentation en ligne : `help(arma_garch)`, `help(ARMAGarch.fit)`, `help(select_order)`.
 
 ---
+
+## 8bis. Multi-start (`n_starts`)
+
+Par défaut `n_starts=1` : un seul point de départ pour la variance
+(typiquement β≈0.85, α≈0.05 en GARCH).
+
+Avec `n_starts>1` (ex. `n_starts=4`) :
+
+1. plusieurs départs \((\alpha,\beta)\) sont essayés (y compris des départs à β bas) ;
+2. chaque départ est poli (BFGS / L-BFGS-B si besoin) puis éventuellement
+   corrigé par **domain repair** ;
+3. la solution retenue est celle de **meilleure log-vraisemblance finale**
+   (pas le meilleur point libre avant repair).
+
+Coût ≈ linéaire en `n_starts`. Attributs utiles :
+
+```python
+res = arma_garch(y, vol="GARCH", n_starts=4).fit()
+res.optimization["best_start_idx"]
+res.optimization["n_starts_tried"]
+```
+
+`select_order(..., n_starts=1)` par défaut (grille rapide). Passer
+`n_starts>1` applique le multi-start à chaque candidat et au `return_best`.
+
+Voir aussi le README du module (tableaux de recettes d’estimation).
 
 ## 9. Notes numériques
 
@@ -647,3 +796,25 @@ Clés de `style` : `var_lines`, `exceedance`, `no_exceedance`, `mean`, `burn`.
 
 Fenêtre d'affichage : `window=300` (dernières 300), `window=(i0, i1)`, `window=slice(-200, None)`, ou bornes de dates si `index=` est daté. `max_points=N` est un alias de `window=N`.
 
+## Domain repair (0.1.9)
+
+If unrestricted MLE yields α < 0, β < 0, or (GJR) α+γ < 0, `fit` retries
+once with `nonneg_var` (and δ=α+γ ≥ 0 for GJR), unless `domain_repair=False`. See README.
+
+## FIGARCH truncation (0.1.9)
+
+Full truncation window with backcast for pre-sample lags in all four filter
+copies (numba, pure Python, forecast, multi-step). `d` clamped to (0.001, 0.999).
+
+## FIGARCH multi-step forecasts (caveat)
+
+In-sample filter truncation and backcast are aligned with `arch`. Multi-step
+out-of-sample variance paths can still differ from `arch` by roughly 5–10%
+at horizons ≥ 5 on some designs; treat multi-step FIGARCH forecasts as
+experimental until validated against an independent reference.
+
+### Performance note (FIGARCH + heavy-tailed distributions)
+
+FIGARCH uses a long truncation window (`FIGARCH_TRUNC_DEFAULT`, typically 1000).
+Combined with Student-t / skew-t densities, a single fit can take tens of seconds.
+Prefer `dist='normal'` for order grids; mark long FIGARCH fits as slow in CI.
