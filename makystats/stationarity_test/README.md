@@ -29,7 +29,7 @@ from makystats import (
 | **Phillips–Perron** | unit root | Z(τ), Z(ρ), Newey–West, OLS |
 | **DF-GLS (ERS)** | unit root | GLS-detrended ADF, MAIC, OLS on \(y^d\) |
 | **Zivot–Andrews** | unit root *without* break | endogenous break, OLS, plot |
-| **Engle–Granger** | no cointegration | ADF on residuals, EG critical values |
+| **Engle–Granger** | no cointegration | residual ADF + MacKinnon N=2 CV / p-values |
 
 Helpers: `kpss_compare`, `pp_compare`, `dfgls_compare`, `za_compare`,
 `unit_root_summary`, `adf_joint_test`, `adf_dx_regression`.
@@ -58,6 +58,13 @@ print(res.statistic, res.pvalue)
 | `"ctt"` | constant + trend + quadratic trend |
 
 `autolag`: `"AIC"`, `"BIC"`, or `None` / `"NONE"` (fixed `maxlag`).
+
+When `autolag` is `"AIC"` or `"BIC"`, candidate lag orders are compared on a
+**common estimation sample** (the observations available under `maxlag`), so
+that information criteria are comparable. The final ADF regression is then
+re-estimated at the selected lag on the maximal sample for that lag. This
+matches the statsmodels `adfuller` convention.
+
 The time index of `y` is stored for plotting when available.
 
 ---
@@ -149,6 +156,8 @@ print(dfgls_compare(y).summary())  # c vs ct
 When lag length is selected automatically, the search uses the
 **OLS-detrended** series (Perron–Qu), while the reported statistic is
 always computed on the **GLS-detrended** series (`extra["lag_policy"]`).
+AIC / BIC / MAIC candidates are evaluated on a **common sample** under
+`maxlag` (same convention as ADF / statsmodels).
 
 ---
 
@@ -171,10 +180,26 @@ print(za_compare(y).summary())   # models c / t / ct
 ```python
 res = engle_granger(y, x, trend="c", maxlag=None, autolag="AIC")
 print(res.summary())   # H0: no cointegration
+print(res.extra["coint_coef"])  # stage-1 OLS coefficients
 ```
 
-`trend`: `"n"` / `"c"` / `"ct"`. Critical values are EG-specific
-(not plain ADF MacKinnon).
+| Parameter | Description |
+|-----------|-------------|
+| `trend` | Deterministics in the *cointegrating* equation: `"n"` / `"nc"` none, `"c"` constant, `"ct"` constant + trend |
+| `maxlag`, `autolag` | Residual ADF lag selection (same meaning as `adf`) |
+
+**Implementation notes (0.2.0)**
+
+- Stage 1: native OLS of `y` on `x` (+ deterministics).
+- Stage 2: residual ADF with `regression="n"` (standard residual-based design).
+- **Critical values and p-values**: MacKinnon (1994, 2010) response surfaces for **N=2**, finite-sample CV with `nobs-1` (same convention as statsmodels `coint` / Stata `egranger`).
+- Continuous p-values (not truncated at 0.01 / 0.10).
+- For `trend='n'`, MacKinnon (2010) **critical values** are not published for N>2 (returned as NaN, same as statsmodels `coint`); the asymptotic **p-value** remains available.
+- Residual ADF lag selection follows the native `adf` policy (common-sample IC);
+  with `autolag` the lag may therefore differ from statsmodels `coint`, while the
+  MacKinnon mapping of a given statistic remains identical. Use `maxlag=k, autolag=None`
+  for an exact statistic match.
+- `extra` holds `coint_coef`, `r_squared`, `adf_nobs`, `mackinnon` reference.
 
 ---
 
@@ -198,3 +223,21 @@ print(unit_root_summary(y, regression="c"))
 
 Further examples: notebooks under `exemples/` and the online guide
 [https://Lauret-Boris.github.io/makystats/](https://Lauret-Boris.github.io/makystats/).
+
+## Package layout (0.2.0)
+
+| Module | Role |
+|--------|------|
+| `base.py` | `StationarityResult`, OLS helpers, `ArrayLike` |
+| `mackinnon.py` | MacKinnon unit-root & cointegration surfaces |
+| `adf.py` | ADF |
+| `kpss.py` | KPSS |
+| `phillips_perron.py` | Phillips–Perron |
+| `dfgls.py` | DF-GLS / ERS |
+| `zivot_andrews.py` | Zivot–Andrews |
+| `engle_granger.py` | Engle–Granger |
+| `sequential.py` | Sequential ADF, joint Φ-tests, Δy trend |
+| `summary.py` | `unit_root_summary` |
+| `core.py` | Compatibility facade (re-exports) |
+
+Public imports unchanged: `from makystats import adf, kpss, engle_granger, …`.
