@@ -281,9 +281,17 @@ res = arma_garch(y, vol="GARCH", domain_repair=False).fit()
 
 ## FIGARCH
 
-Le filtre somme **toujours** la fenêtre `FIGARCH_TRUNC_DEFAULT` (1000).
-Les lags avant l’échantillon utilisent le backcast `h0` (comme `arch`).
+Par défaut le filtre somme la fenêtre `FIGARCH_TRUNC_DEFAULT` (1000), comme `arch`.
+Les lags avant l’échantillon utilisent le backcast `h0`.
 Le paramètre `d` est borné à (0.001, 0.999) dans le filtre.
+
+Troncature configurable (v0.2.1+) :
+
+```python
+arma_garch(y, vol="FIGARCH", figarch_trunc=200).fit()  # plus rapide (approx.)
+```
+
+Sans `numba`, FIGARCH est lent — installer `makystats[numba]` ou réduire `figarch_trunc`.
 
 
 ## Recommended presets
