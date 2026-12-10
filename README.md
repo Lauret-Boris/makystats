@@ -18,7 +18,7 @@
 | **Install** | `pip install makystats` |
 | **Python** | >= 3.9 (tested up to 3.15) |
 | **License** | MIT |
-| **Version** | 0.2.0 |
+| **Version** | 0.2.1 |
 
 **Documentation:** [Online user guide (EN/FR)](https://Lauret-Boris.github.io/makystats/).
 
@@ -81,6 +81,20 @@ Full technical guides: [VECM](https://github.com/Lauret-Boris/makystats/blob/mai
 - Guide: [`makystats/stationarity_test/README.md`](https://github.com/Lauret-Boris/makystats/blob/main/makystats/stationarity_test/README.md)
 
 ---
+
+
+## Release 0.2.1
+
+Patch release on top of 0.2.0:
+
+- **DF-GLS p-values**: expanded ERS-style interpolation grid (no longer capped at 0.20 / 0.001 in the non-rejection region); 1/5/10% critical values unchanged.
+- **Phillips–Perron**: documented MacKinnon p-value mapping (aligned with `statsmodels.mackinnonp`); regression tests.
+- **SARIMA**: log-likelihood parity with statsmodels when `enforce_stationarity/invertibility=True`; exact-path seasonal labels use absolute lags (`SMA(12)` not `SMA(1)`).
+- **ARDL UECM `order=0`**: contemporaneous level `x.L0` (on x_t, EViews-style), no `D.x` term; for `order ≥ 1`, lagged level `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Bardsen UECM residual = ARDL residual. Optional `select_ardl_order(..., min_lags=1)` excludes p=0 (EViews-sized grids).
+- **FIGARCH**: optional `figarch_trunc=` (default 1000, same as `arch`); shorter values speed pure-Python fits; one-time warning if FIGARCH runs without numba.
+- **GARCH optimizer**: BFGS continues to use finite-difference gradients (experimental analytical score remains in the tree but is **disabled** until it matches numeric jac in regression tests).
+- **ARDL summaries**: `summary` / `summary_uecm` / `summary_ecm` / `summary_restrict_ecm` headers aligned with statsmodels OLS (two-column layout); ECM coef table includes `[0.025, 0.975]`; residual diagnostics on UECM/ECM.
+- **Hygiene / CI**: import-smoke / pyflakes undefined-name guard (`ruff` F821 job); mixin import fixes; public API smoke tests (`summary` / `forecast` / `irf`).
 
 ## Release 0.2.0
 
@@ -723,4 +737,4 @@ python -m pytest tests/ -q
 
 ## License
 
-MIT. Version **0.2.0**.
+MIT. Version **0.2.1**.

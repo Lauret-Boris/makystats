@@ -58,6 +58,20 @@ Générées depuis le dossier `website/` (GitHub Pages). Le dossier `docs/` du d
 Guides techniques complets : [VECM](https://github.com/Lauret-Boris/makystats/blob/main/makystats/vecm/DOCUMENTATION.md), [VAR](https://github.com/Lauret-Boris/makystats/blob/main/makystats/var_model/README.md), [ARMA-GARCH](https://github.com/Lauret-Boris/makystats/blob/main/makystats/armagarch/DOCUMENTATION.md), [ARMA](https://github.com/Lauret-Boris/makystats/blob/main/makystats/arma/README.md), [ARDL](https://github.com/Lauret-Boris/makystats/blob/main/makystats/ardl/DOCUMENTATION.md), [stationnarité / racines unitaires](https://github.com/Lauret-Boris/makystats/blob/main/makystats/stationarity_test/README.md) (aussi livrés dans le paquet installé).
 
 
+
+## Version 0.2.1
+
+Correctifs sur 0.2.0 :
+
+- **p-values DF-GLS** : grille d’interpolation élargie (plus de plafond à 0,20 / 0,001) ; seuils 1/5/10 % inchangés.
+- **Phillips–Perron** : p-value MacKinnon documentée et testée (alignée statsmodels).
+- **SARIMA** : parité de vraisemblance avec statsmodels (`enforce_*=True`) ; libellés saisonniers exacts en retards absolus (`SMA(12)`).
+- **ARDL UECM `order=0`** : niveau **contemporain** `x.L0` (sur x_t, style EViews), sans terme `D.x` ; pour `order ≥ 1`, niveau retardé `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Résidu UECM (Bardsen) = résidu ARDL. Option `select_ardl_order(..., min_lags=1)` pour exclure p=0 (grilles type EViews).
+- **FIGARCH** : paramètre optionnel `figarch_trunc=` (défaut 1000, comme `arch`) ; valeurs plus courtes accélèrent le chemin pure-Python ; avertissement si FIGARCH tourne sans numba.
+- **Optimiseur GARCH** : BFGS reste en gradients par différences finies (score analytique expérimental présent dans le code mais **désactivé** tant qu’il ne passe pas un test de concordance avec le jac numérique).
+- **Résumés ARDL** : en-têtes `summary` / `summary_uecm` / `summary_ecm` / `summary_restrict_ecm` alignés sur statsmodels OLS ; IC `[0.025, 0.975]` dans l’ECM ; diagnostics résiduels UECM/ECM.
+- **Hygiène / CI** : garde-fou noms indéfinis (`ruff` F821) ; correctifs d’imports ; smoke tests d’API publique (`summary` / `forecast` / `irf`).
+
 ## Version 0.2.0
 
 - **Vraisemblance ARMA par défaut** : `likelihood='conditional'` (burn-in / erreur de prédiction, style EViews). Les chiffres peuvent différer légèrement de statsmodels SARIMAX (Kalman `exact`). Utiliser `likelihood='exact'` pour un ARMA gaussien aligné statsmodels ; non gaussien → `conditional`.
@@ -498,4 +512,4 @@ python -m pytest tests/ -q
 
 ## Licence
 
-MIT (voir `pyproject.toml`). Version **0.2.0**.
+MIT (voir `pyproject.toml`). Version **0.2.1**.

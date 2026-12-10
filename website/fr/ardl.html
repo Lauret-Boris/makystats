@@ -117,12 +117,14 @@ représentation ECM, coefficients de long terme et prévisions multi-pas.</p>
   <tr><td><code>forecast</code> / <code>forecast_ecm</code></td><td>Prévisions en niveaux ou en différences</td></tr>
 </table>
 
+<p><strong>UECM / order=0 :</strong> niveau <strong>contemporain</strong> <code>x.L0</code> (pas de <code>D.x</code>) ; pour <code>order≥1</code>, niveau retardé <code>x.L1</code> + différences de court terme. Résidu UECM = résidu ARDL. Option <code>min_lags=1</code> dans <code>select_ardl_order</code> : restreint uniquement les retards de <strong>y</strong> (pas les <code>order</code> de x, qui peuvent rester à 0).</p>
+
 <nav class="page-nav" aria-label="Page">
   <a class="page-nav-link prev" href="vecm.html"><span class="page-nav-dir">← Précédent</span><span class="page-nav-title">VECM</span></a>
   <a class="page-nav-link next" href="stationarity.html"><span class="page-nav-dir">Suivant →</span><span class="page-nav-title">Stationnarité</span></a>
 </nav>
 <footer>
-  <p>makystats v0.2.0 · Licence MIT ·
+  <p>makystats v0.2.1 · Licence MIT ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a> ·
     Auteur : ANDRIANITOVIANA Lauret Boris</p>

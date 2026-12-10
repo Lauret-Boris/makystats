@@ -136,6 +136,7 @@ print(best.forecast(steps=8, conf_int=True))
 <ul>
   <li><code>common_sample=True</code> (default since 0.2.0) is the recommended setting for fair IC comparison across lag orders.</li>
   <li>Cases 3–5 control the intercept/trend placement in the UECM / ECM consistently with the PSS tables.</li>
+  <li><code>order=0</code>: contemporaneous level <code>x.L0</code> (no <code>D.x</code>); <code>order≥1</code>: lagged <code>x.L1</code> + short-run differences — UECM residual matches ARDL. Use <code>select_ardl_order(..., min_lags=1)</code> to exclude p=0 for <strong>y</strong> only — x can still have <code>order=0</code>.</li>
   <li>For full UECM/ECM dating and restricted ECM details, see the package README.</li>
 </ul>
 
@@ -144,7 +145,7 @@ print(best.forecast(steps=8, conf_int=True))
   <a class="page-nav-link next" href="stationarity.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">Stationarity</span></a>
 </nav>
 <footer>
-  <p>makystats v0.2.0 · MIT License ·
+  <p>makystats v0.2.1 · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a> ·
     Author: ANDRIANITOVIANA Lauret Boris</p>

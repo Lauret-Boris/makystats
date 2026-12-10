@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>ARMA-GARCH · makystats</title>
-  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.0)"/>
+  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.1)"/>
   <link rel="stylesheet" href="../css/style.css"/>
   <script src="../js/nav.js" defer></script>
 </head>
@@ -157,8 +157,8 @@ Un <code>start=</code> explicite s’applique aux deux.</p>
   <a class="page-nav-link next" href="var.html"><span class="page-nav-dir">Suivant →</span><span class="page-nav-title">VAR</span></a>
 </nav>
 <footer>
-  <div class="note"><strong>Performance.</strong> FIGARCH utilise une troncature complète (<code>FIGARCH_TRUNC_DEFAULT</code>, typiquement 1000 retards). Avec Student-t ou skew-t, un ajustement peut prendre des dizaines de secondes — coût attendu. Préférer <code>dist=&quot;normal&quot;</code> pour les grilles d’ordres.</div>
-<p>makystats v0.2.0 · mixins (reparam/optimize/likelihood/pack) · MIT License ·
+  <div class="note"><strong>Performance.</strong> FIGARCH utilise par défaut une troncature de 1000 retards (<code>FIGARCH_TRUNC_DEFAULT</code>, comme <code>arch</code>). Paramètre <code>figarch_trunc=</code> pour accélérer (ex. 200–500). Avec Student-t ou skew-t, un ajustement peut prendre des dizaines de secondes — coût attendu. Préférer <code>dist=&quot;normal&quot;</code> pour les grilles d’ordres ; installer <code>makystats[numba]</code> pour le filtre JIT.</div>
+<p>makystats v0.2.1 · mixins (reparam/optimize/likelihood/pack) · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>

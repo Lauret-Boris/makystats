@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>ARMA-GARCH · makystats</title>
-  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.0)"/>
+  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.1)"/>
   <link rel="stylesheet" href="css/style.css"/>
   <script src="js/nav.js" defer></script>
 </head>
@@ -173,9 +173,9 @@ With <code>n_starts&gt;1</code>, several (α, β) pairs are tried (including low
 This avoids ranking on raw BFGS NLL before repair.</p>
 
 <h2>FIGARCH</h2>
-<p>Full truncation window (1000) with backcast for pre-sample lags.
-<code>d</code> clamped to <code>(0.001, 0.999)</code>. Multi-step variance paths may still differ
-from other packages by a few percent at long horizons (documented caveat).</p>
+<p>Default truncation window 1000 (same as <code>arch</code>), with backcast for pre-sample lags.
+<code>d</code> clamped to <code>(0.001, 0.999)</code>. Override with <code>figarch_trunc=</code> (e.g. 200–500) for faster pure-Python fits.
+Multi-step variance paths may still differ from other packages by a few percent at long horizons (documented caveat).</p>
 
 <h2>Order selection</h2>
 <pre><code>tab, best = select_order(
@@ -204,8 +204,8 @@ An explicit <code>start=</code> is applied to both.</p>
   <a class="page-nav-link next" href="var.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">VAR</span></a>
 </nav>
 <footer>
-  <div class="note"><strong>Performance.</strong> FIGARCH uses a full truncation window (<code>FIGARCH_TRUNC_DEFAULT</code>, typically 1000 lags). With Student-t or skew-t innovations a single fit can take tens of seconds — expected cost, not a regression. Prefer <code>dist=&quot;normal&quot;</code> for order grids.</div>
-<p>makystats v0.2.0 · modular mixins (reparam/optimize/likelihood/pack) · MIT License ·
+  <div class="note"><strong>Performance.</strong> FIGARCH defaults to a 1000-lag truncation (<code>FIGARCH_TRUNC_DEFAULT</code>, same as <code>arch</code>). Use <code>figarch_trunc=</code> (e.g. 200–500) to speed pure-Python fits. With Student-t or skew-t a single fit can take tens of seconds — expected cost, not a regression. Prefer <code>dist=&quot;normal&quot;</code> for order grids; install <code>makystats[numba]</code> for the JIT filter.</div>
+<p>makystats v0.2.1 · modular mixins (reparam/optimize/likelihood/pack) · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>
