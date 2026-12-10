@@ -24,7 +24,16 @@ y_t = c + \delta t + \sum_{i=1}^{p} \phi_i y_{t-i}
 + \text{dynamique de court terme} + \varepsilon_t
 \]
 
-avec \(\alpha = \sum_i \phi_i - 1\) (vitesse d’ajustement).
+avec \(\alpha = \sum_i \phi_i - 1\) (vitesse d’ajustement) et \(\pi_j = \sum_{\ell=0}^{q_j} \beta_{j\ell}\).
+
+**Niveaux et court terme (aligné ARDL / EViews / `ecm()`)** :
+
+| Order \(q_j\) | Termes UECM pour \(x_j\) |
+|---------------|--------------------------|
+| \(q_j = 0\) | niveau **contemporain** \(x_{j,t}\) (`x.L0`) — **pas** de `D.x` |
+| \(q_j \ge 1\) | niveau retardé \(x_{j,t-1}\) (`x.L1`) + `D.x.L0` … `D.x.L(q_j-1)` |
+
+Avec \(q=0\), le coefficient de `x.L0` est exactement \(\beta_0\) de l’ARDL ; la SSR UECM (Bardsen) coïncide avec la SSR ARDL.
 
 Les `fixed` restent en niveau contemporain dans l’UECM ; ils **ne** font **pas**
 partie des restrictions du F aux bornes.
@@ -71,6 +80,22 @@ emboîtant ARDL et design UECM libre).
 - Interprétation à 5 % : F > I(1) → cointégration ; F < I(0) → pas de long terme ; zone grise sinon
 - `k` = nombre de variables dans `x` uniquement (`fixed` hors test)
 
+## 4bis. Parité EViews (Danish money demand)
+
+Sur ARDL(3,1,0) case 3 (Lütkepohl / Danish money) :
+
+| Grandeur | EViews | makystats |
+|----------|--------|-----------|
+| F-bounds | 12.34632 | 12.34632 |
+| t (α) | −4.437311 | −4.437311 |
+| COINTEQ α | −0.274699 | −0.274699 |
+| D(LRM(−1)), D(LRM(−2)), D(LRY), C | identiques | identiques |
+| SSR / LL | 0.018570 / 132.589 | 0.018570 / 132.589 |
+
+Les CV asymptotiques (PSS) et Narayan diffèrent légèrement de la table interne EViews ; la **décision** de cointégration est la même. L’AIC EViews affiché dans la vue EC est souvent AIC/\(n\) (−4.83) ; notre `aic` est l’échelle totale (−251.18 = −4.83 × 52).
+
+`min_lags` de `select_ardl_order` ne restreint que **p** (retards de y). Les `order` de x peuvent rester à 0.
+
 ## 5. ECM et `restrict_ecm`
 
 L’ECM affiché place const/trend *non restreints* hors du CE (cases 3–5 / 5) et
@@ -82,6 +107,13 @@ utilise la datation mixte pour `order=0` (pas de `D.x.L0` séparé).
 - Avec retrait → OLS libre sur les colonnes UECM conservées
 - \(\alpha\) (`y.L1`) protégé sauf `force_drop_alpha=True`
 - Le F aux bornes de `fit()` **n’est pas** recalculé
+
+## 5bis. Résumés UECM / ECM
+
+- ``summary_uecm()`` : libellé complet ``UECM(p, q1, …)``, échantillon, diagnostics résiduels.
+- ``summary_ecm()`` : libellé ``ECM(p, q1, …)``, tableau de coef **avec IC [0.025, 0.975]**,
+  en-tête style statsmodels OLS (R², Adj. R², F, Prob(F), LL, AIC, BIC, df), diagnostics.
+- ``summary_restrict_ecm()`` : après ``restrict_ecm()``, même structure (IC + R²/F/SSR + diagnostics).
 
 ## 6. Prévisions
 
