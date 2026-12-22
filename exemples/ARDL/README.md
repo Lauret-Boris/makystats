@@ -20,4 +20,7 @@ pip install "makystats[plot]"
 jupyter notebook exemples/ARDL/
 ```
 
-Requires **makystats ≥ 0.1.4**.
+Requires **makystats ≥ 0.2.0**.
+
+**Language:** printed summaries, plot labels, and error messages from the package are in **English** (regardless of notebook narrative language).
+
