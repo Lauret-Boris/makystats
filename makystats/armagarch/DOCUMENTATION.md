@@ -213,6 +213,8 @@ ignorent ``stationary_var``.
 | **normal** | \(-\tfrac12\log(2\pi)-\tfrac12\log\sigma_t^2-\varepsilon_t^2/(2\sigma_t^2)\) |
 | **Student-\(t\)** | \(\nu>2\), variance unitaire |
 | **skew-\(t\)** (Hansen 1994) | \(\nu>2\), asymétrie \(\lambda\in(-1,1)\) |
+
+> **CDF / quantiles (0.2.2).** La fonction de répartition Hansen est continue en \(z^\star=-a/b\) (y compris \(\lambda=0\)). Les quantiles VaR/ES sont obtenus par inversion de cette CDF ; pour \(\lambda=0\) ils coïncident avec la Student de variance 1.
 | **GED** | Forme \(\nu>0\) ; \(\nu=2\) retrouve le gaussien |
 
 Les paramètres de forme sont reparamétrés pour que BFGS reste dans un domaine
