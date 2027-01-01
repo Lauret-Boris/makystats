@@ -8,6 +8,21 @@ Dépendances : `numpy`, `pandas`, `scipy`, `statsmodels`.
 
 ---
 
+
+## Pantula selection (rank + deterministic case)
+
+```python
+from makystats import pantula_johansen, VECM
+res = pantula_johansen(data, k_ar_diff=1)  # cases 1→2→3→4→5
+print(res.summary())
+model = VECM(data, k_ar_diff=1, coint_rank=max(res.rank, 1),
+             det_case=res.det_case).fit()
+```
+
+Stops at the first non-rejection of H0: rank ≤ r (MHM p-values), scanning
+deterministic cases from most to least restrictive. Use `case_order=("2","3","4")`
+to restrict the set of specifications.
+
 ## Table des matières
 
 1. [Vue d’ensemble](#1-vue-densemble)
