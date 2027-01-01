@@ -121,10 +121,10 @@
       <td>Backcast et contraintes peuvent décaler la LL</td>
     </tr>
     <tr>
-      <td>Bornes ARDL</td>
-      <td>Pesaran–Shin–Smith ; Narayan</td>
-      <td>Tables de valeurs critiques intégrées</td>
-      <td>Cas 1–5 comme dans la littérature</td>
+      <td>Bornes ARDL / ECM</td>
+      <td>EViews (monnaie danoise)</td>
+      <td>F, t, COINTEQ, SSR au chiffre près</td>
+      <td>order=0 → niveau contemporain</td>
     </tr>
   </tbody>
 </table>
@@ -218,15 +218,63 @@ print(sm.params, sm.llf)</code></pre>
   reste en général inchangé ; seule l’échelle absolue du critère change.
 </p>
 
-<h2>5. Conventions volontaires</h2>
+<h2>5. ARDL — demande de monnaie danoise vs EViews</h2>
+<p>
+  Demande de monnaie danoise (trimestrielle, style Lütkepohl) :
+  dépendante <code>lrm</code>, régresseurs <code>lry</code>, <code>ibo</code>.
+  Spécification <code>ARDL(3, 1, 0)</code>, cas PSS&nbsp;3, <code>n = 52</code>.
+</p>
+<table>
+  <thead>
+    <tr><th>Grandeur</th><th>makystats</th><th>EViews</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>F aux bornes</td><td>12.34632</td><td>12.34632</td></tr>
+    <tr><td>t-stat (α sur y.L1)</td><td>−4.437311</td><td>−4.437311</td></tr>
+    <tr><td>COINTEQ α</td><td>−0.274699</td><td>−0.274699</td></tr>
+    <tr><td>D(lrm.L1), D(lrm.L2), D(lry.L0), const</td><td>identiques</td><td>identiques</td></tr>
+    <tr><td>SSR / log-vraisemblance</td><td>0.018570 / 132.589</td><td>0.018570 / 132.589</td></tr>
+    <tr><td>R² (ECM)</td><td>0.668284</td><td>0.668284</td></tr>
+  </tbody>
+</table>
+<p>
+  Pour <code>order=0</code> (<code>ibo</code>), l’UECM affiche le niveau
+  <strong>contemporain</strong> <code>ibo</code> (style EViews), sans terme
+  <code>D.ibo</code>. Résidu Bardsen = résidu ARDL. Utiliser
+  <code>select_ardl_order(..., min_lags=1)</code> pour exclure <code>p = 0</code>
+  comme EViews.
+</p>
+
+<h2>6. VECM / Johansen — décision de rang</h2>
+<p>
+  Les statistiques de trace suivent la formule de Johansen lorsque le cas
+  déterministe coïncide. La sélection de rang utilise les p-valeurs continues
+  MacKinnon–Haug–Michelis (1999) via <code>select_coint_rank / pantula_johansen</code> ; les tables
+  de valeurs critiques restent accessibles via <code>summarize_johansen</code>.
+</p>
+
+<h2>7. ARMA–GARCH — performance et parité</h2>
+<p>
+  GARCH(1,1) / GJR gaussiens restent dans le même ordre de grandeur que le
+  package <code>arch</code>. <strong>Installer</strong>
+  <code>pip install "makystats[numba]"</code> pour des ajustements EGARCH /
+  FIGARCH de production (filtre récursif compilé JIT).
+</p>
 <ul>
-  <li><strong>ARMA–GARCH</strong> — réparation de domaine, bornes Student/GED et choix de backcast suivent une MLE robuste (option <code>df=</code> fixe façon EViews). De petits écarts de LL par rapport au paquet <code>arch</code> sur FIGARCH sont notés dans la doc du module.</li>
-  <li><strong>Rang de Johansen</strong> — <code>select_coint_rank</code> utilise les p-valeurs continues MHM (1999) ; les tables de valeurs critiques restent disponibles via <code>summarize_johansen</code>. La décision de rang peut différer d’une règle purement CV à 5&nbsp;% — la statistique de trace est partagée avec statsmodels à spécification égale.</li>
-  <li><strong>ARDL</strong> — valeurs critiques des bornes (Pesaran–Shin–Smith asymptotique ; Narayan petit échantillon) intégrées ; codage des cas 1–5 conforme aux manuels.</li>
+  <li><code>figarch_trunc=</code> (défaut 1000) — 200–500 pour explorer plus vite en pure Python.</li>
+  <li>Sans numba, FIGARCH est O(trunc·n) pure Python (plusieurs dizaines de secondes possibles).</li>
+  <li>Score analytique GARCH/GJR présent mais <strong>désactivé</strong> en 0.2.x.</li>
+</ul>
+
+<h2>8. Conventions volontaires</h2>
+<ul>
+  <li><strong>ARMA–GARCH</strong> — réparation de domaine, bornes Student/GED, backcast (MLE robuste).</li>
+  <li><strong>Rang de Johansen</strong> — p-valeurs MHM continues ; voir §6.</li>
+  <li><strong>ARDL</strong> — bornes PSS / Narayan ; voir §5 pour la parité EViews.</li>
 </ul>
 
 
-<h2>7. ARIMA(1,1,1) — airline log-passengers</h2>
+<h2>9. ARIMA(1,1,1) — airline log-passengers</h2>
 <p>
   Sur <code>log(passengers)</code>, spécification <code>ARIMA(1,1,1)</code> avec dérive
   (constante dans l’équation en différences). makystats
@@ -267,7 +315,23 @@ python -m pytest tests/ -q -m "not slow"   # suite du paquet
   étudiants comparent avec statsmodels ou des tables construites sur |Σ̂|.
 </p>
 
-<p class="muted">Mis à jour pour makystats 0.2.1 · comparaisons sous Python 3.12 / statsmodels ≥ 0.13</p>
+
+<h2>11. Notebooks de comparaison (captures EViews)</h2>
+<p>
+  Dans <code>exemples/comparisons/</code> (dépôt) :
+</p>
+<ul>
+  <li><code>06_validation_ARDL_danish_eviews.ipynb</code> — bornes / UECM / ECM + <code>side_by_side</code></li>
+  <li><code>07_validation_VECM_danish_eviews.ipynb</code> — traces Johansen + VECM</li>
+  <li><code>08_validation_GARCH_mkt_rf_eviews.ipynb</code> — GARCH(1,1) Mkt–RF vs arch/EViews</li>
+</ul>
+<p>
+  Déposer les PNG dans <code>exemples/comparisons/eviews_captures/</code>, puis relancer
+  les cellules <code>side_by_side</code>. Les chiffres ARDL danois et Johansen sont
+  figés en CI (<code>tests/test_validation_frozen.py</code>).
+</p>
+
+<p class="muted">Mis à jour pour makystats 0.2.2 · comparaisons sous Python 3.12 / statsmodels ≥ 0.13</p>
     </main>
   </div>
 </div>

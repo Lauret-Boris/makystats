@@ -121,6 +121,7 @@ without re-running the grid (aligned with <code>return_best</code>).</p>
   <tr><td><code>long_run</code>, <code>long_run_levels</code></td><td>Long-run coefficients (CE scale / levels)</td></tr>
   <tr><td><code>ecm</code> / <code>restrict_ecm</code></td><td>Error-correction form (Bardsen when drop empty)</td></tr>
   <tr><td><code>forecast</code> / <code>forecast_ecm</code></td><td>Level or difference forecasts</td></tr>
+  <tr><td><code>plot_long_run_fitted</code></td><td>y vs equilibrium + ECT; <code>hline='auto'</code> / <code>vline</code> reference lines</td></tr>
 </table>
 
 <pre><code># Bounds + long-run
@@ -136,8 +137,9 @@ print(best.forecast(steps=8, conf_int=True))
 <ul>
   <li><code>common_sample=True</code> (default since 0.2.0) is the recommended setting for fair IC comparison across lag orders.</li>
   <li>Cases 3–5 control the intercept/trend placement in the UECM / ECM consistently with the PSS tables.</li>
-  <li><code>order=0</code>: contemporaneous level <code>x.L0</code> (no <code>D.x</code>); <code>order≥1</code>: lagged <code>x.L1</code> + short-run differences — UECM residual matches ARDL. Use <code>select_ardl_order(..., min_lags=1)</code> to exclude p=0 for <strong>y</strong> only — x can still have <code>order=0</code>.</li>
+  <li><code>order=0</code>: contemporaneous level with bare name <code>x</code> (EViews-style; no <code>D.x</code>); <code>order≥1</code>: lagged <code>x.L1</code> + short-run differences — UECM residual matches ARDL. Use <code>select_ardl_order(..., min_lags=1)</code> to exclude p=0 for <strong>y</strong> only — x can still have <code>order=0</code>.</li>
   <li>For full UECM/ECM dating and restricted ECM details, see the package README.</li>
+  <li><code>plot_long_run_fitted(hline='auto')</code>: zero line on the ECT panel for PSS cases 1/2/4 only; <code>vline</code> accepts date strings, periods, and numeric indices.</li>
 </ul>
 
 <nav class="page-nav" aria-label="Page">
@@ -145,7 +147,7 @@ print(best.forecast(steps=8, conf_int=True))
   <a class="page-nav-link next" href="stationarity.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">Stationarity</span></a>
 </nav>
 <footer>
-  <p>makystats v0.2.1 · MIT License ·
+  <p>makystats v0.2.2 · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a> ·
     Author: ANDRIANITOVIANA Lauret Boris</p>

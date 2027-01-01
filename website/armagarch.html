@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>ARMA-GARCH · makystats</title>
-  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.1)"/>
+  <meta name="description" content="makystats ARMA-GARCH parameters and usage (v0.2.2)"/>
   <link rel="stylesheet" href="css/style.css"/>
   <script src="js/nav.js" defer></script>
 </head>
@@ -204,8 +204,8 @@ An explicit <code>start=</code> is applied to both.</p>
   <a class="page-nav-link next" href="var.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">VAR</span></a>
 </nav>
 <footer>
-  <div class="note"><strong>Performance.</strong> FIGARCH defaults to a 1000-lag truncation (<code>FIGARCH_TRUNC_DEFAULT</code>, same as <code>arch</code>). Use <code>figarch_trunc=</code> (e.g. 200–500) to speed pure-Python fits. With Student-t or skew-t a single fit can take tens of seconds — expected cost, not a regression. Prefer <code>dist=&quot;normal&quot;</code> for order grids; install <code>makystats[numba]</code> for the JIT filter.</div>
-<p>makystats v0.2.1 · modular mixins (reparam/optimize/likelihood/pack) · MIT License ·
+  <div class="note"><strong>Performance.</strong> FIGARCH defaults to a 1000-lag truncation (<code>FIGARCH_TRUNC_DEFAULT</code>, same as <code>arch</code>). Use <code>figarch_trunc=</code> (e.g. 200–500) to speed pure-Python fits. With Student-t or skew-t a single fit can take tens of seconds — expected cost, not a regression. Prefer <code>dist=&quot;normal&quot;</code> for order grids; install <code>makystats[numba]</code> for the JIT filter. Hansen <strong>skew-t</strong> CDF/quantiles (0.2.2) are continuous at the mode threshold and match the unit-variance Student when λ=0.</div>
+<p>makystats v0.2.2 · modular mixins (reparam/optimize/likelihood/pack) · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>

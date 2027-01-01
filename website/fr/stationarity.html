@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Stationnarité · makystats</title>
-  <meta name="description" content="makystats — Stationnarité (v0.2.1)"/>
+  <meta name="description" content="makystats — Stationnarité (v0.2.2)"/>
   <link rel="stylesheet" href="../css/style.css"/>
   <script src="../js/nav.js" defer></script>
 </head>
@@ -82,6 +82,7 @@ DF-GLS (ERS), Zivot–Andrews et Engle–Granger.</p>
   <tr><td><strong>DF-GLS</strong></td><td>racine unitaire</td><td><a href="dfgls.html">DF-GLS</a></td></tr>
   <tr><td><strong>Zivot–Andrews</strong></td><td>racine unitaire sans rupture</td><td><a href="zivot-andrews.html">Zivot–Andrews</a></td></tr>
   <tr><td><strong>Engle–Granger</strong></td><td>pas de cointégration (CV / p MacKinnon N=2)</td><td><a href="engle-granger.html">Engle–Granger</a></td></tr>
+  <tr><td><strong>integration_order</strong></td><td>décision I(0) / I(1) / I(2) (ADF séquentiel + KPSS)</td><td>—</td></tr>
 </table>
 
 <pre><code>print(unit_root_summary(y, regression="c"))
@@ -93,7 +94,7 @@ DF-GLS (ERS), Zivot–Andrews et Engle–Granger.</p>
   <a class="page-nav-link next" href="adf.html"><span class="page-nav-dir">Suivant →</span><span class="page-nav-title">ADF</span></a>
 </nav>
 <footer>
-  <p>makystats v0.2.1 · MIT License ·
+  <p>makystats v0.2.2 · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>

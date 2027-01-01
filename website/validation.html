@@ -121,10 +121,10 @@
       <td>Backcast &amp; constraints can shift LL slightly</td>
     </tr>
     <tr>
-      <td>ARDL bounds</td>
-      <td>Pesaran–Shin–Smith; Narayan</td>
-      <td>Critical-value tables embedded</td>
-      <td>Case 1–5 as in the literature</td>
+      <td>ARDL bounds / ECM</td>
+      <td>EViews (Danish money)</td>
+      <td>F, t, COINTEQ, SSR match digit-for-digit</td>
+      <td>order=0 → contemporaneous level</td>
     </tr>
   </tbody>
 </table>
@@ -217,15 +217,84 @@ print(sm.params, sm.llf)</code></pre>
   only the absolute level of the criterion differs.
 </p>
 
-<h2>5. Conventions that are intentional</h2>
+
+<h2>5. ARDL — Danish money demand vs EViews</h2>
+<p>
+  Lütkepohl-style Danish money demand (quarterly): dependent <code>lrm</code>,
+  regressors <code>lry</code>, <code>ibo</code>. Specification
+  <code>ARDL(3, 1, 0)</code>, PSS case&nbsp;3 (unrestricted constant),
+  <code>n = 52</code> effective observations.
+</p>
+<table>
+  <thead>
+    <tr><th>Quantity</th><th>makystats</th><th>EViews</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>F-bounds</td><td>12.34632</td><td>12.34632</td></tr>
+    <tr><td>t-stat (α on y.L1)</td><td>−4.437311</td><td>−4.437311</td></tr>
+    <tr><td>COINTEQ α</td><td>−0.274699</td><td>−0.274699</td></tr>
+    <tr><td>D(lrm.L1), D(lrm.L2), D(lry.L0), const</td><td>match</td><td>match</td></tr>
+    <tr><td>SSR / log-likelihood</td><td>0.018570 / 132.589</td><td>0.018570 / 132.589</td></tr>
+    <tr><td>R² (ECM)</td><td>0.668284</td><td>0.668284</td></tr>
+  </tbody>
+</table>
+<p>
+  For <code>order=0</code> (here <code>ibo</code>), the UECM shows the
+  <strong>contemporaneous</strong> level <code>ibo</code> (EViews-style), with
+  no short-run <code>D.ibo</code> term. Bardsen residual = ARDL residual
+  (machine precision). Use <code>select_ardl_order(..., min_lags=1)</code> to
+  match EViews grids that exclude <code>p = 0</code>.
+</p>
+<pre><code>from makystats import ardl
+# df indexed by quarter; columns lrm, lry, ibo
+res = ardl(df["lrm"], x=df[["lry", "ibo"]], lags=3,
+           order={"lry": 1, "ibo": 0}, case=3).fit(verbose=False)
+print(res.summary_bounds())
+print(res.summary_ecm())</code></pre>
+
+<h2>6. VECM / Johansen — rank decision</h2>
+<p><code>pantula_johansen</code> applies the Pantula principle: scan deterministic
+cases from most to least restrictive and stop at the first non-rejection of
+H<sub>0</sub>: rank ≤ r<sub>0</sub> (MHM p-values). Use <code>method='both'</code>
+to compare trace and max-eigenvalue; <code>case_order='auto'</code> for a
+heuristic case subset; <code>res.plot()</code> for a path grid.
+<code>det_case</code> is only a suggestion (confirm 3a/3b, …).</p>
+
+<p>
+  Trace statistics align with the classical Johansen formula when the
+  deterministic case matches. Rank selection in makystats uses continuous
+  MacKinnon–Haug–Michelis (1999) p-values via <code>select_coint_rank</code>;
+  critical-value tables remain available through <code>summarize_johansen</code>.
+  Finite-sample rank calls can therefore differ from a pure 5&nbsp;% CV rule
+  even when the trace statistic itself matches statsmodels.
+</p>
+
+<h2>7. ARMA–GARCH — performance and parity</h2>
+<p>
+  Gaussian GARCH(1,1) / GJR results are in the same ballpark as the
+  <code>arch</code> package (LL within a small absolute gap driven by
+  backcast and domain handling). <strong>Install</strong>
+  <code>pip install "makystats[numba]"</code> for production EGARCH / FIGARCH
+  fits: the recursive filter is JIT-compiled when numba is available.
+</p>
+<ul>
+  <li><code>figarch_trunc=</code> (default 1000, same as <code>arch</code>) —
+      use 200–500 for faster pure-Python exploration.</li>
+  <li>Without numba, FIGARCH is O(trunc·n) pure Python and can take tens of
+      seconds per fit — expected, not a regression.</li>
+  <li>Analytical score for GARCH/GJR is present but <strong>disabled</strong>
+      in 0.2.x until it matches finite-difference gradients in regression tests.</li>
+</ul>
+
+<h2>8. Conventions that are intentional</h2>
 <ul>
   <li><strong>ARMA–GARCH</strong> — domain repair, Student/GED shape bounds, and backcast choices follow a robust MLE design (EViews-like fixed <code>df=</code> option). Small LL gaps versus the <code>arch</code> package on FIGARCH are documented in the module notes.</li>
-  <li><strong>Johansen rank</strong> — <code>select_coint_rank</code> uses continuous MHM (1999) p-values; critical-value tables remain available via <code>summarize_johansen</code>. Finite-sample rank decisions can disagree with a pure CV rule at 5&nbsp;% — the same trace statistic is shared with statsmodels when specifications match.</li>
-  <li><strong>ARDL</strong> — bounds critical values (Pesaran–Shin–Smith asymptotic; Narayan finite sample) are embedded; case coding follows the textbook 1–5 scheme.</li>
+  <li><strong>Johansen rank</strong> — continuous MHM (1999) p-values; see section&nbsp;6.</li>
+  <li><strong>ARDL</strong> — PSS / Narayan critical values embedded; case coding 1–5; see section&nbsp;5 for EViews parity.</li>
 </ul>
 
 
-<h2>7. ARIMA(1,1,1) — airline log-passengers</h2>
+<h2>9. ARIMA(1,1,1) — airline log-passengers</h2>
 <p>
   On <code>log(passengers)</code>, ARIMA(1,1,1) with drift (constant in the
   differenced equation). makystats (<code>d=1</code>, <code>likelihood='exact'</code>)
@@ -254,7 +323,24 @@ print(sm.params, sm.llf)</code></pre>
   EViews ARIMA path, not to a model mismatch in makystats.
 </p>
 
-<h2>6. How to re-run checks</h2>
+
+<h2>11. Comparison notebooks (EViews screenshots)</h2>
+<p>
+  Under <code>exemples/comparisons/</code> (repository):
+</p>
+<ul>
+  <li><code>06_validation_ARDL_danish_eviews.ipynb</code> — bounds / UECM / ECM checklists + <code>side_by_side</code></li>
+  <li><code>07_validation_VECM_danish_eviews.ipynb</code> — Johansen traces + VECM</li>
+  <li><code>08_validation_GARCH_mkt_rf_eviews.ipynb</code> — GARCH(1,1) Mkt–RF vs arch/EViews</li>
+</ul>
+<p>
+  Drop PNG captures in <code>exemples/comparisons/eviews_captures/</code> then re-run the
+  <code>side_by_side</code> cells (<code>from makystats.tools import side_by_side</code>).
+  Digit checks for Danish ARDL and Johansen are frozen in CI
+  (<code>tests/test_validation_frozen.py</code>).
+</p>
+
+<h2>10. How to re-run checks</h2>
 <pre><code>pip install makystats statsmodels
 python -m pytest tests/ -q -m "not slow"   # package test suite
 # plus the snippets above for ARMA / ADF / VAR</code></pre>
@@ -264,7 +350,7 @@ python -m pytest tests/ -q -m "not slow"   # package test suite
   with statsmodels or textbook tables built on |Σ̂|.
 </p>
 
-<p class="muted">Last updated for makystats 0.2.1 · comparisons under Python 3.12 / statsmodels ≥ 0.13</p>
+<p class="muted">Last updated for makystats 0.2.2 · comparisons under Python 3.12 / statsmodels ≥ 0.13</p>
     </main>
   </div>
 </div>

@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Stationarity · makystats</title>
-  <meta name="description" content="makystats — Stationarity (v0.2.1)"/>
+  <meta name="description" content="makystats — Stationarity (v0.2.2)"/>
   <link rel="stylesheet" href="css/style.css"/>
   <script src="js/nav.js" defer></script>
 </head>
@@ -71,6 +71,7 @@ engine is required for the core statistics.</p>
     adf, adf_sequential,
     kpss, pp, dfgls, za,
     engle_granger, unit_root_summary,
+    integration_order,
 )
 # aliases: phillips_perron, df_gls, zivot_andrews_test, ers, kpss_test
 </code></pre>
@@ -85,13 +86,20 @@ engine is required for the core statistics.</p>
   <tr><td><strong>DF-GLS (ERS)</strong></td><td>unit root</td><td><a href="dfgls.html">DF-GLS</a></td></tr>
   <tr><td><strong>Zivot–Andrews</strong></td><td>unit root without break</td><td><a href="zivot-andrews.html">Zivot–Andrews</a></td></tr>
   <tr><td><strong>Engle–Granger</strong></td><td>no cointegration (MacKinnon N=2 CV / p)</td><td><a href="engle-granger.html">Engle–Granger</a></td></tr>
+  <tr><td><strong>integration_order</strong></td><td>I(0) / I(1) / I(2) decision (ADF sequential + KPSS)</td><td>—</td></tr>
 </table>
 
 <h2>Battery helper</h2>
 <pre><code>print(unit_root_summary(y, regression="c"))
+
+# Order of integration (ADF sequential + KPSS)
+from makystats import integration_order
+print(integration_order(df[["y", "x1", "x2"]]).summary())
 </code></pre>
 <p>Each scalar test returns a result with <code>.statistic</code>, <code>.pvalue</code>,
 <code>.critical_values</code>, <code>.lags</code>, <code>.summary()</code>, and often <code>.ols</code> / <code>.plot()</code>.</p>
+<p><code>integration_order</code> returns a compact table (<code>.to_frame()</code>, <code>.orders()</code>).
+Default <code>conflict='difference'</code> requires ADF I(0) <em>and</em> KPSS non-rejection before classifying a stage as stationary.</p>
 
 
 <nav class="page-nav" aria-label="Page">
@@ -99,7 +107,7 @@ engine is required for the core statistics.</p>
   <a class="page-nav-link next" href="adf.html"><span class="page-nav-dir">Next →</span><span class="page-nav-title">ADF</span></a>
 </nav>
 <footer>
-  <p>makystats v0.2.1 · MIT License ·
+  <p>makystats v0.2.2 · MIT License ·
     <a href="https://github.com/Lauret-Boris/makystats">GitHub</a> ·
     <a href="https://pypi.org/project/makystats/">PyPI</a></p>
 </footer>
