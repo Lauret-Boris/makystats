@@ -19,6 +19,25 @@ from makystats import (
 
 ---
 
+## Integration order
+
+```python
+from makystats import integration_order
+res = integration_order(df[["lrm", "lry", "ibo"]])  # conflict='difference' (default)
+print(res.summary())
+print(res.orders())  # {'lrm': 'I(1)', ...}
+res.detail_frame()   # full ADF conclusions per stage
+```
+
+For each series: sequential ADF + KPSS on levels, then Δ and Δ² until stationarity
+(or **I(2+)** / **I(1+)** if still non-stationary).
+
+**Default rule** (`conflict='difference'`): stationary only if ADF concludes **I(0)** *and*
+KPSS does not reject. Alternatives: `conflict='adf'` or `'inconclusive'`.
+The compact table uses short ADF labels and `flag` codes; full conflict text is under **Notes:**.
+KPSS edge p-values display as `>0.10` / `<0.01`. Samples below 50 obs emit one global warning.
+
+
 ## Overview
 
 | Test | H₀ | Main outputs |
