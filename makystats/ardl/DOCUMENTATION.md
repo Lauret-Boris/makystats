@@ -30,10 +30,10 @@ avec \(\alpha = \sum_i \phi_i - 1\) (vitesse d’ajustement) et \(\pi_j = \sum_{
 
 | Order \(q_j\) | Termes UECM pour \(x_j\) |
 |---------------|--------------------------|
-| \(q_j = 0\) | niveau **contemporain** \(x_{j,t}\) (`x.L0`) — **pas** de `D.x` |
+| \(q_j = 0\) | niveau **contemporain** \(x_{j,t}\) (nom nu `x`, style EViews) — **pas** de `D.x` |
 | \(q_j \ge 1\) | niveau retardé \(x_{j,t-1}\) (`x.L1`) + `D.x.L0` … `D.x.L(q_j-1)` |
 
-Avec \(q=0\), le coefficient de `x.L0` est exactement \(\beta_0\) de l’ARDL ; la SSR UECM (Bardsen) coïncide avec la SSR ARDL.
+Avec \(q=0\), le coefficient de `x` (niveau contemporain) est exactement \(\beta_0\) de l’ARDL ; la SSR UECM (Bardsen) coïncide avec la SSR ARDL.
 
 Les `fixed` restent en niveau contemporain dans l’UECM ; ils **ne** font **pas**
 partie des restrictions du F aux bornes.
@@ -63,7 +63,10 @@ y^{\mathrm{levels}}_t = \theta_0 + \theta_t t + \sum_j \theta_j x_{j,t}
 
 où \(\tau_j = t\) si \(q_j=0\) et \(\tau_j = t-1\) si \(q_j\ge 1\) (datation mixte).
 
-API : `long_run_fitted()`, `plot_long_run_fitted()`, `plot_long_run()`.
+API : `long_run_fitted()`, `plot_long_run_fitted(hline='auto', vline=None)`, `plot_long_run()`.
+
+- `hline='auto'` : ligne horizontale à 0 sur le panneau ECT pour les cas PSS **1, 2, 4** ; aucune ligne pour **3, 5** (constante hors CE). Passer `hline=None` pour forcer l’absence de ligne, ou une valeur / séquence.
+- `vline` : droite(s) verticale(s) sur les deux panneaux ; chaînes de dates, `Period`, `Timestamp`, index numériques et `range` acceptés.
 
 ## 4. Test aux bornes (PSS)
 
@@ -172,3 +175,11 @@ res.rsquared; res.rsquared_adj; res.sigma2
 - Narayan, P.K. (2005), The saving and investment nexus for China…, *Applied Economics*.
 - Pesaran, M.H., Shin, Y. (1999), An autoregressive distributed lag modelling
   approach to cointegration analysis.
+
+## ECM standard errors (0.2.2)
+
+`ecm()` reports coefficient standard errors via the **Bardsen / delta-method**
+transform of the ARDL (same source as `summary_uecm()` and the bounds **t** on α).
+They are **not** free OLS standard errors on the ECM design matrix: that would
+treat constrained reparameterized coefficients as if they were unrestricted OLS
+fits and inflate the apparent significance of `COINTEQ` / α.
