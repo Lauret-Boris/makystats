@@ -11,14 +11,22 @@
 [![GitHub last commit](https://img.shields.io/github/last-commit/Lauret-Boris/makystats)](https://github.com/Lauret-Boris/makystats/commits/main)
 [![Downloads](https://img.shields.io/pypi/dm/makystats)](https://pypi.org/project/makystats/)
 
-**Econometrics toolkit for Python** — ARMA (constant variance), ARMA–GARCH (MLE), VAR (native OLS), VECM / Johansen, **ARDL** (bounds test, ECM, forecasts), and **unit-root / stationarity tests** (ADF, sequential ADF, KPSS, PP, DF-GLS, ZA, Engle–Granger).
+**Econometrics toolkit for Python** — ARMA (constant variance), ARMA–GARCH (MLE), VAR (native OLS), VECM / Johansen / Pantula, **ARDL** (bounds test, ECM, forecasts), and **unit-root / stationarity tests** (ADF, sequential ADF, KPSS, PP, DF-GLS, ZA, Engle–Granger).
 
 | | |
 |---|---|
 | **Install** | `pip install makystats` |
 | **Python** | >= 3.9 (tested up to 3.15) |
 | **License** | MIT |
-| **Version** | 0.2.1 |
+| **Version** | 0.2.2 |
+
+
+### Why makystats (without stacking four libraries)
+
+1. **One toolkit** — ARMA, GARCH, VAR, VECM/Johansen, ARDL bounds/ECM, unit-root tests under a consistent API.
+2. **EViews-oriented conventions** where empiricists expect them (conditional ARMA, VAR AIC scale, fixed `df=`, ARDL `order=0` levels).
+3. **Documented parity** — Validation page and `exemples/comparisons/06–08_*_eviews.ipynb` checklists (F, COINTEQ, Johansen traces, GARCH LL) ready for side-by-side screenshots via `makystats.tools.side_by_side`.
+4. **Research workflow** — order grids + `fit_from_*_order_table` without re-running the full search.
 
 **Documentation:** [Online user guide (EN/FR)](https://Lauret-Boris.github.io/makystats/).
 
@@ -77,11 +85,28 @@ Full technical guides: [VECM](https://github.com/Lauret-Boris/makystats/blob/mai
 
 - Native **ADF** (MacKinnon), **KPSS**, **Phillips–Perron** (Z(τ) / Z(ρ)), **DF-GLS** (ERS), **Zivot–Andrews**, **Engle–Granger**
 - **Sequential ADF** strategy (models 3→2→1, Φ joint tests, decision-tree plot)
+- **`integration_order`** — I(0)/I(1)/I(2) decision table (sequential ADF + KPSS) for ARDL/VECM workflows
 - Inspectable OLS tables (`.ols` / `.regression.summary()`), multi-spec compares, plots
 - Guide: [`makystats/stationarity_test/README.md`](https://github.com/Lauret-Boris/makystats/blob/main/makystats/stationarity_test/README.md)
 
 ---
 
+
+## Release 0.2.2
+
+- **GARCH filter performance**: specialized pure-Python paths for GARCH(1,1) / GJR(1,1) / EGARCH(1,1); `eps/sqrt(σ²)` for EGARCH (not `σ²**(-0.5)`, preserves AIC on poorly scaled data; degenerate σ² uses `z=0` and `log(1e-12)` fallback). With `pip install "makystats[numba]"`, the filter is JIT-compiled (~100–200× on the recursion; full GARCH/EGARCH fits near `arch` on n=1000). FIGARCH remains heavy without numba — use `figarch_trunc=` or install numba.
+- **Hansen skew-t CDF / quantiles (fix)**: corrected left/right CDF formula (no 0.5 jump at the mode threshold, including λ=0). VaR/ES quantiles now match the unit-variance Student when λ=0 and agree with numerical integration of the Hansen density.
+- **`integration_order`**: I(0)/I(1)/I(2) decision workflow (sequential ADF + KPSS). Default `conflict='difference'` requires both tests; compact table with short labels / flags and footnotes; warning when n < 50.
+- **ARDL `plot_long_run_fitted`**: optional `hline` / `vline` reference lines. `hline='auto'` draws 0 for PSS cases 1/2/4 and nothing for 3/5; date strings, `Period`, `Index`, and `range` supported for `vline`.
+- **ARDL `summary()`**: one-line bounds F + decision (Pesaran 5%); full table remains in `summary_bounds()`.
+- **ARDL `ecm()` SE / t on α**: delta-method from the ARDL (same as UECM table and `bounds_test` t on α). Free OLS SE on the ECM design is no longer used (it overstated significance of COINTEQ).
+- **ARDL UECM `order=0` labels**: contemporaneous level uses the **bare name** (`ibo`, not `ibo.L0`) in UECM/ECM displays — EViews-style; levels ARDL still uses `x.L0`.
+- **`pantula_johansen`**: joint Johansen rank + deterministic case (Pantula); `method='both'`, `case_order='auto'`, `ranks_by_case`, `sensitivity`, `decision_notes`, `.plot()`, `.to_latex()` / markdown; suggests VECM `det_case`.
+- **Order validation**: non-integer lag orders (floats such as `1.5`, bools) rejected across ARMA / GARCH / ARDL / VAR / VECM / Pantula (negatives were already rejected).
+- **Validation page**: ARDL Danish money demand vs EViews (F, t, COINTEQ, SSR, R² digit match); VECM rank notes; GARCH performance guidance.
+- **Comparison notebooks** (`exemples/comparisons/06–08`): ARDL / VECM / GARCH checklists with `side_by_side` slots for EViews screenshots.
+- **Frozen CI checks**: Danish ARDL and Johansen traces in `tests/test_validation_frozen.py` (+ `tests/data/danish_money.csv`).
+- **Docs / site**: EN+FR validation, stationarity, ARDL, VECM/Pantula pages refreshed; badges → 0.2.2.
 
 ## Release 0.2.1
 
@@ -90,7 +115,7 @@ Patch release on top of 0.2.0:
 - **DF-GLS p-values**: expanded ERS-style interpolation grid (no longer capped at 0.20 / 0.001 in the non-rejection region); 1/5/10% critical values unchanged.
 - **Phillips–Perron**: documented MacKinnon p-value mapping (aligned with `statsmodels.mackinnonp`); regression tests.
 - **SARIMA**: log-likelihood parity with statsmodels when `enforce_stationarity/invertibility=True`; exact-path seasonal labels use absolute lags (`SMA(12)` not `SMA(1)`).
-- **ARDL UECM `order=0`**: contemporaneous level `x.L0` (on x_t, EViews-style), no `D.x` term; for `order ≥ 1`, lagged level `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Bardsen UECM residual = ARDL residual. Optional `select_ardl_order(..., min_lags=1)` excludes p=0 (EViews-sized grids).
+- **ARDL UECM `order=0`**: contemporaneous level with **bare name** `x` (on x_t, EViews-style `IBO`), no `D.x` term; for `order ≥ 1`, lagged level `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Bardsen UECM residual = ARDL residual. Optional `select_ardl_order(..., min_lags=1)` excludes p=0 (EViews-sized grids).
 - **FIGARCH**: optional `figarch_trunc=` (default 1000, same as `arch`); shorter values speed pure-Python fits; one-time warning if FIGARCH runs without numba.
 - **GARCH optimizer**: BFGS continues to use finite-difference gradients (experimental analytical score remains in the tree but is **disabled** until it matches numeric jac in regression tests).
 - **ARDL summaries**: `summary` / `summary_uecm` / `summary_ecm` / `summary_restrict_ecm` headers aligned with statsmodels OLS (two-column layout); ECM coef table includes `[0.025, 0.975]`; residual diagnostics on UECM/ECM.
@@ -146,7 +171,7 @@ Subpackages (`makystats.arma`, `makystats.armagarch`, …) remain supported. Inv
 
 ```bash
 pip install makystats
-pip install "makystats[numba]"   # optional JIT for the GARCH filter
+pip install "makystats[numba]"   # strongly recommended: JIT GARCH/EGARCH/FIGARCH filter
 pip install "makystats[plot]"    # matplotlib (diagnostics & forecast plots)
 ```
 
@@ -737,4 +762,4 @@ python -m pytest tests/ -q
 
 ## License
 
-MIT. Version **0.2.1**.
+MIT. Version **0.2.2**.

@@ -11,6 +11,14 @@ Le package réalise l’estimation **conjointe** d’une équation de moyenne li
 ---
 
 
+
+### Pourquoi makystats (sans empiler quatre bibliothèques)
+
+1. **Un seul toolkit** — ARMA, GARCH, VAR, VECM/Johansen, ARDL bornes/ECM, tests de racine unitaire.
+2. **Conventions orientées EViews** quand c’est le public cible (ARMA conditionnel, échelle AIC VAR, `df=` fixe, ARDL `order=0`).
+3. **Parité documentée** — page Validation et notebooks `exemples/comparisons/06–08_*_eviews.ipynb` (cases à cocher + `side_by_side`).
+4. **Workflow de recherche** — grilles d’ordre + `fit_from_*_order_table`.
+
 ## GARCH-M (ARCH-M)
 
 Paramètre ``in_mean`` : `None` (défaut), `'sigma'`, `'var'` (forme en variance), `'log'`.
@@ -59,6 +67,20 @@ Guides techniques complets : [VECM](https://github.com/Lauret-Boris/makystats/bl
 
 
 
+## Version 0.2.2
+
+- **Perf. filtre GARCH** : chemins pure-Python GARCH(1,1) / GJR(1,1) / EGARCH(1,1) ; EGARCH en `eps/sqrt(σ²)` (robustesse d’échelle) ; `pip install "makystats[numba]"` fortement recommandé.
+- **CDF skew-t Hansen (correctif)** : formule gauche/droite corrigée (plus de saut de 0,5 au seuil, y compris λ=0). Quantiles VaR/ES cohérents avec la densité et avec la Student unitaire si λ=0.
+- **`integration_order`** : workflow I(0)/I(1)/I(2) (ADF séquentiel + KPSS), `conflict='difference'` par défaut, tableau compact + notes de bas de tableau.
+- **ARDL `summary()`** : ligne Bounds F + décision (Pesaran 5 %) ; détail dans `summary_bounds()`.
+- **ARDL `ecm()` SE / t sur α** : delta-method ARDL (identique à la table UECM et au t du test aux bornes). Plus de SE OLS libre sur le design ECM (surestimait la significativité de COINTEQ).
+- **ARDL UECM `order=0`** : niveau contemporain affiché sous le **nom nu** (`ibo`, pas `ibo.L0`) — style EViews ; la forme niveaux garde `x.L0`.
+- **`pantula_johansen`** : rang + cas déterministe (Pantula) ; `method='both'`, `case_order='auto'`, diagnostics, `.plot()`, export ; propose le `det_case` VECM.
+- **ARDL `plot_long_run_fitted`** : `hline` / `vline` optionnels (`hline='auto'` : 0 pour les cas PSS 1/2/4, rien pour 3/5).
+- **Validation des ordres** : retards non entiers (floats, bools) refusés (ARMA / GARCH / ARDL / VAR / VECM).
+- **Page Validation** : ARDL danois vs EViews ; notebooks `06–08` ; tests CI figés.
+- **Docs / site** : pages EN+FR à jour ; badges → 0.2.2.
+
 ## Version 0.2.1
 
 Correctifs sur 0.2.0 :
@@ -66,7 +88,7 @@ Correctifs sur 0.2.0 :
 - **p-values DF-GLS** : grille d’interpolation élargie (plus de plafond à 0,20 / 0,001) ; seuils 1/5/10 % inchangés.
 - **Phillips–Perron** : p-value MacKinnon documentée et testée (alignée statsmodels).
 - **SARIMA** : parité de vraisemblance avec statsmodels (`enforce_*=True`) ; libellés saisonniers exacts en retards absolus (`SMA(12)`).
-- **ARDL UECM `order=0`** : niveau **contemporain** `x.L0` (sur x_t, style EViews), sans terme `D.x` ; pour `order ≥ 1`, niveau retardé `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Résidu UECM (Bardsen) = résidu ARDL. Option `select_ardl_order(..., min_lags=1)` pour exclure p=0 (grilles type EViews).
+- **ARDL UECM `order=0`** : niveau **contemporain** sous le **nom nu** `x` (sur x_t, style EViews `IBO`), sans terme `D.x` ; pour `order ≥ 1`, niveau retardé `x.L1` + `D.x.L0`…`D.x.L(q-1)`. Résidu UECM (Bardsen) = résidu ARDL. Option `select_ardl_order(..., min_lags=1)` pour exclure p=0 (grilles type EViews).
 - **FIGARCH** : paramètre optionnel `figarch_trunc=` (défaut 1000, comme `arch`) ; valeurs plus courtes accélèrent le chemin pure-Python ; avertissement si FIGARCH tourne sans numba.
 - **Optimiseur GARCH** : BFGS reste en gradients par différences finies (score analytique expérimental présent dans le code mais **désactivé** tant qu’il ne passe pas un test de concordance avec le jac numérique).
 - **Résumés ARDL** : en-têtes `summary` / `summary_uecm` / `summary_ecm` / `summary_restrict_ecm` alignés sur statsmodels OLS ; IC `[0.025, 0.975]` dans l’ECM ; diagnostics résiduels UECM/ECM.
@@ -512,4 +534,4 @@ python -m pytest tests/ -q
 
 ## Licence
 
-MIT (voir `pyproject.toml`). Version **0.2.1**.
+MIT (voir `pyproject.toml`). Version **0.2.2**.
